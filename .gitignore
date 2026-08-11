@@ -158,6 +158,10 @@ desktop.ini
 
 # Google Apps Script specific
 .clasp.json
+
+# Локальный снимок v1 и изолированные рабочие деревья
+v1/
+.worktrees/
 .claspignore
 clasp.md
 *.gs
