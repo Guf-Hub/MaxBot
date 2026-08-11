@@ -67,7 +67,7 @@ Webhook URL содержит секрет, потому что Google Apps Scrip
 Один метод отправляет сообщение в чат или пользователю. Передайте ровно одно из полей `chatId` и `userId`:
 
 ```javascript
-bot.sendMessage({
+var result = bot.sendMessage({
   chatId: 123,
   text: "Выберите действие",
   options: {
@@ -80,6 +80,15 @@ bot.sendMessage({
       .build(),
   },
 });
+
+console.log(JSON.stringify(result, null, 2));
+```
+
+Все API-методы возвращают распарсенный ответ MAX. `console.log()` выводит его в журнал выполнения Apps Script; `return result` позволяет вернуть ответ вызывающей функции. ID отправленного сообщения доступен как `result.message.body.mid`:
+
+```javascript
+console.log("Message ID:", result.message.body.mid);
+return result;
 ```
 
 `bot.keyboard...build()` возвращает готовое вложение `inline_keyboard`. Его можно передать как `options.keyboard`; библиотека сама добавит клавиатуру к `attachments`.
