@@ -12,19 +12,13 @@ function response(status, text) {
 test("экспортирует v2 API через глобальный namespace MaxBot", () => {
   const MaxBot = loadMaxBot(() => response(200, "{}"));
 
-  assert.equal(typeof MaxBot, "object");
-  assert.equal(typeof MaxBot.Bot, "function");
-  assert.equal(typeof MaxBot.MaxError, "function");
-  assert.equal(typeof MaxBot.serializeQuery, "function");
-});
-
-test("сериализует query и сохраняет значения 0 и false", () => {
-  const MaxBot = loadMaxBot(() => response(200, "{}"));
-
-  assert.equal(
-    MaxBot.serializeQuery({ offset: 0, enabled: false, ignored: null }),
-    "offset=0&enabled=false"
-  );
+  assert.deepEqual(Object.keys(MaxBot).sort(), [
+    "MaxError",
+    "attachment",
+    "button",
+    "create",
+    "inlineKeyboard",
+  ]);
 });
 
 test("отправляет GET на v2 URL с сырым токеном только в Authorization", () => {
@@ -34,11 +28,11 @@ test("отправляет GET на v2 URL с сырым токеном толь
     return response(200, '{"ok":true}');
   });
 
-  const result = new MaxBot.Bot("raw token").request("/updates", "GET", null, { offset: 0, active: false });
+  const result = MaxBot.create("raw token").getUpdates({ marker: 0, timeout: 0 });
 
   assert.deepEqual(result, { ok: true });
   assert.deepEqual(calls, [{
-    url: "https://platform-api2.max.ru/updates?offset=0&active=false",
+    url: "https://platform-api2.max.ru/updates?marker=0&timeout=0",
     options: {
       method: "get",
       headers: { Authorization: "raw token" },
@@ -54,13 +48,13 @@ test("передаёт JSON payload только когда body существ�
     return response(201, '{"id":1}');
   });
 
-  const result = new MaxBot.Bot("token").request("/items", "POST", { enabled: false });
+  const result = MaxBot.create("token").setMyCommands([]);
 
   assert.deepEqual(result, { id: 1 });
   assert.deepEqual(calls[0].options, {
-    method: "post",
+    method: "patch",
     headers: { Authorization: "token", "Content-Type": "application/json" },
-    payload: '{"enabled":false}',
+    payload: '{"commands":[]}',
     muteHttpExceptions: true,
   });
 });
@@ -68,14 +62,14 @@ test("передаёт JSON payload только когда body существ�
 test("возвращает null для пустого 2xx-ответа", () => {
   const MaxBot = loadMaxBot(() => response(204, ""));
 
-  assert.equal(new MaxBot.Bot("token").request("/items/1", "DELETE"), null);
+  assert.equal(MaxBot.create("token").deleteMessage("message-1"), null);
 });
 
 test("неуспешный HTTP-ответ выбрасывает MaxError с HTTP metadata", () => {
   const MaxBot = loadMaxBot(() => response(429, '{"code":"rate_limited","message":"Slow down"}'));
 
   assert.throws(
-    () => new MaxBot.Bot("token").request("/items"),
+    () => MaxBot.create("token").getMe(),
     (error) => error instanceof MaxBot.MaxError &&
       error.status === 429 &&
       error.responseText === '{"code":"rate_limited","message":"Slow down"}' &&
@@ -87,12 +81,12 @@ test("неуспешный HTTP-ответ выбрасывает MaxError с HT
 test("пробрасывает ошибку невалидного JSON успешного ответа", () => {
   const MaxBot = loadMaxBot(() => response(200, "not json"));
 
-  assert.throws(() => new MaxBot.Bot("token").request("/items"), SyntaxError);
+  assert.throws(() => MaxBot.create("token").getMe(), SyntaxError);
 });
 
 test("пробрасывает сетевую ошибку", () => {
   const networkError = new Error("network unavailable");
   const MaxBot = loadMaxBot(() => { throw networkError; });
 
-  assert.throws(() => new MaxBot.Bot("token").request("/items"), (error) => error === networkError);
+  assert.throws(() => MaxBot.create("token").getMe(), (error) => error === networkError);
 });
