@@ -48,9 +48,157 @@ function maxBotMessageBody_(text, options) {
   return body;
 }
 
+function maxBotIsPlainObject_(value) {
+  if (value === null || Object.prototype.toString.call(value) !== "[object Object]") {
+    return false;
+  }
+
+  var prototype = Object.getPrototypeOf(value);
+  if (prototype === null) return true;
+  return Object.getPrototypeOf(prototype) === null;
+}
+
+function maxBotIsRegExp_(value) {
+  return Object.prototype.toString.call(value) === "[object RegExp]";
+}
+
+function maxBotMatchText_(pattern, text) {
+  if (typeof text !== "string") return null;
+
+  if (typeof pattern === "string") {
+    return pattern === text ? { match: null } : null;
+  }
+
+  if (!maxBotIsRegExp_(pattern)) return null;
+  if (pattern.global || pattern.sticky) pattern.lastIndex = 0;
+  var match = pattern.exec(text);
+  return match ? { match: match } : null;
+}
+
+function maxBotEscapeRegExp_(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function maxBotChatId_(update, message, callback) {
+  if (update.chat_id !== undefined && update.chat_id !== null) return update.chat_id;
+  if (message && message.recipient && message.recipient.chat_id !== undefined) {
+    return message.recipient.chat_id;
+  }
+  if (callback && callback.message && callback.message.recipient &&
+      callback.message.recipient.chat_id !== undefined) {
+    return callback.message.recipient.chat_id;
+  }
+  return null;
+}
+
+var maxBotContextClients_ = new WeakMap();
+
+class MaxBotContext_ {
+  constructor(client, update) {
+    this.update = update;
+    this.updateType = update.update_type;
+    this.message = update.message || null;
+    this.callback = update.callback || null;
+    this.user = (this.callback && this.callback.user) ||
+      (this.message && this.message.sender) || update.user || null;
+    this.chatId = maxBotChatId_(update, this.message, this.callback);
+    this.messageId = this.message && this.message.body &&
+      this.message.body.mid !== undefined ? this.message.body.mid : null;
+    this.match = null;
+    maxBotContextClients_.set(this, client);
+  }
+
+  reply(text, extra) {
+    if (this.chatId === null || this.chatId === undefined) {
+      throw new Error("Cannot reply without a chat id");
+    }
+    return maxBotContextClients_.get(this).sendMessageToChat(this.chatId, text, extra);
+  }
+
+  answerCallback(answer) {
+    if (!this.callback || this.callback.callback_id === undefined ||
+        this.callback.callback_id === null) {
+      throw new Error("Cannot answer outside a callback");
+    }
+    return maxBotContextClients_.get(this).answerCallback(this.callback.callback_id, answer);
+  }
+}
+
 class MaxBotClient_ {
   constructor(token) {
     this.token_ = token;
+    this.registry_ = [];
+  }
+
+  on(updateType, handler) {
+    this.registry_.push({ kind: "on", pattern: updateType, handler: handler });
+    return this;
+  }
+
+  command(name, handler) {
+    this.registry_.push({
+      kind: "command",
+      pattern: new RegExp("^/" + maxBotEscapeRegExp_(name) + "(?:\\s+(.*))?$", "i"),
+      handler: handler,
+    });
+    return this;
+  }
+
+  hears(stringOrRegExp, handler) {
+    this.registry_.push({ kind: "hears", pattern: stringOrRegExp, handler: handler });
+    return this;
+  }
+
+  action(stringOrRegExp, handler) {
+    this.registry_.push({ kind: "action", pattern: stringOrRegExp, handler: handler });
+    return this;
+  }
+
+  handleUpdate(update) {
+    if (!maxBotIsPlainObject_(update) || typeof update.update_type !== "string") {
+      throw new Error("Update must be a plain object with a string update_type");
+    }
+
+    var context = new MaxBotContext_(this, update);
+    this.registry_.forEach(function (registration) {
+      var result = null;
+
+      if (registration.kind === "on") {
+        if (registration.pattern === "*" || registration.pattern === update.update_type) {
+          result = { match: null };
+        }
+      } else if (registration.kind === "command" && update.update_type === "message_created") {
+        result = maxBotMatchText_(registration.pattern,
+          context.message && context.message.body && context.message.body.text);
+      } else if (registration.kind === "hears" && update.update_type === "message_created") {
+        result = maxBotMatchText_(registration.pattern,
+          context.message && context.message.body && context.message.body.text);
+      } else if (registration.kind === "action" && update.update_type === "message_callback") {
+        result = maxBotMatchText_(registration.pattern,
+          context.callback && context.callback.payload);
+      }
+
+      if (result) {
+        context.match = result.match;
+        registration.handler(context);
+      }
+    });
+    return context;
+  }
+
+  handleWebhook(e) {
+    var expectedSecret = PropertiesService.getScriptProperties()
+      .getProperty("MAX_WEBHOOK_SECRET");
+    if (!expectedSecret || !e || e.pathInfo !== expectedSecret) {
+      throw new Error("Invalid webhook secret");
+    }
+    if (!e.postData || typeof e.postData.contents !== "string" ||
+        e.postData.contents === "") {
+      throw new Error("Webhook postData.contents is required");
+    }
+
+    this.handleUpdate(JSON.parse(e.postData.contents));
+    return HtmlService.createHtmlOutput("OK");
   }
 
   getMe() {

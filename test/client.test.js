@@ -103,6 +103,6 @@ test("create валидирует token и возвращает независи
   assert.notEqual(first, second);
   assert.deepEqual(
     Object.getOwnPropertyNames(Object.getPrototypeOf(first)).sort(),
-    ["addChatMembers", "answerCallback", "constructor", "deleteChatAdmin", "deleteMessage", "deleteMyCommands", "editMessage", "getChat", "getChatAdmins", "getChatMembers", "getMe", "getMessage", "getMessages", "getMyChatMember", "getMyCommands", "getPinnedMessage", "getSubscriptions", "getUpdates", "getUploadUrl", "getVideoInfo", "leaveChat", "pinMessage", "removeChatMember", "sendChatAction", "sendMessageToChat", "sendMessageToUser", "setChatAdmins", "setMyCommands", "subscribe", "unpinMessage", "unsubscribe", "updateChat", "uploadMedia"].sort()
+    ["action", "addChatMembers", "answerCallback", "command", "constructor", "deleteChatAdmin", "deleteMessage", "deleteMyCommands", "editMessage", "getChat", "getChatAdmins", "getChatMembers", "getMe", "getMessage", "getMessages", "getMyChatMember", "getMyCommands", "getPinnedMessage", "getSubscriptions", "getUpdates", "getUploadUrl", "getVideoInfo", "handleUpdate", "handleWebhook", "hears", "leaveChat", "on", "pinMessage", "removeChatMember", "sendChatAction", "sendMessageToChat", "sendMessageToUser", "setChatAdmins", "setMyCommands", "subscribe", "unpinMessage", "unsubscribe", "updateChat", "uploadMedia"].sort()
   );
 });

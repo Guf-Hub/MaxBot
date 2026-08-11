@@ -27,13 +27,17 @@ function createGasContext(fetch) {
   return vm.createContext(context);
 }
 
-function loadMaxBot(fetch) {
+function loadMaxBotContext(fetch) {
   const context = createGasContext(fetch);
   ["errors.js", "utils.js", "builders.js", "bot.js"].forEach((file) => {
     const source = fs.readFileSync(path.join(__dirname, "../../bot", file), "utf8");
     vm.runInContext(source, context, { filename: file });
   });
-  return context.MaxBot;
+  return context;
 }
 
-module.exports = { createGasContext, loadMaxBot };
+function loadMaxBot(fetch) {
+  return loadMaxBotContext(fetch).MaxBot;
+}
+
+module.exports = { createGasContext, loadMaxBot, loadMaxBotContext };
