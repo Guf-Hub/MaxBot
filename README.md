@@ -333,6 +333,33 @@ bot.sendMessage({
 });
 ```
 
+### Какая кнопка нажата
+
+Команда `/numbers` показывает пять кнопок. Значение после `number:` передаётся в `callback.payload`, а `ctx.match[1]` содержит выбранную цифру:
+
+```javascript
+bot.command("numbers", function (ctx) {
+  return ctx.reply("Выберите цифру:", {
+    keyboard: bot.keyboard
+      .callback("1", "number:1")
+      .callback("2", "number:2")
+      .callback("3", "number:3")
+      .callback("4", "number:4")
+      .callback("5", "number:5")
+      .build(),
+  });
+});
+
+bot.action(/^number:([1-5])$/, function (ctx) {
+  var number = ctx.match[1];
+
+  ctx.answerCallback({ notification: "Вы нажали " + number });
+  return ctx.reply("Вы выбрали цифру: " + number);
+});
+```
+
+Чтобы получать нажатия, добавьте `message_callback` в `updateTypes` webhook-подписки.
+
 Доступные методы builder: `callback`, `link`, `requestContact`, `requestGeoLocation`, `openApp`, `message`, `clipboard`, `row` и `build`.
 
 Для ручной сборки используйте `MaxBot.inlineKeyboard()` и `MaxBot.button.*`:
@@ -427,7 +454,23 @@ function removeCommands() {
 var url = getWebhookUrl_();
 
 bot.subscribe(url, {
-  updateTypes: ["message_created", "message_callback"],
+  updateTypes: [
+    "bot_added",
+    "bot_started",
+    "bot_stopped",
+    "bot_removed",
+    "chat_title_changed",
+    "dialog_cleared",
+    "dialog_muted",
+    "dialog_unmuted",
+    "dialog_removed",
+    "message_callback",
+    "message_created",
+    "message_edited",
+    "message_removed",
+    "user_added",
+    "user_removed",
+  ],
 });
 
 console.log(JSON.stringify(bot.getSubscriptions(), null, 2));
@@ -435,7 +478,27 @@ console.log(JSON.stringify(bot.getSubscriptions(), null, 2));
 bot.unsubscribe(url);
 ```
 
-`subscribe()` принимает `updateTypes` и, если он нужен вашему сценарию, отдельный параметр `secret`. Для диагностического получения обновлений без webhook доступен:
+Передавайте только нужные вашему боту события. На 12 августа 2026 года официальный объект [`Update`](https://dev.max.ru/docs-api/objects/Update) содержит такие типы:
+
+| Тип | Когда приходит |
+|---|---|
+| `bot_added` | бот добавлен в чат или канал |
+| `bot_started` | пользователь начал или возобновил общение с ботом |
+| `bot_stopped` | пользователь остановил или удалил бота в настройках |
+| `bot_removed` | бот удалён из чата или канала |
+| `chat_title_changed` | изменено название чата или канала |
+| `dialog_cleared` | пользователь очистил историю диалога с ботом |
+| `dialog_muted` | пользователь отключил уведомления в диалоге |
+| `dialog_unmuted` | пользователь включил уведомления в диалоге |
+| `dialog_removed` | пользователь удалил диалог с ботом |
+| `message_callback` | нажата callback-кнопка |
+| `message_created` | отправлено сообщение или опубликован пост |
+| `message_edited` | сообщение или пост отредактирован |
+| `message_removed` | сообщение или пост удалён |
+| `user_added` | пользователь добавлен в чат или канал либо перешёл по ссылке |
+| `user_removed` | пользователь удалён или вышел из чата или канала |
+
+`subscribe()` преобразует `updateTypes` в поле API `update_types` и принимает отдельный параметр `secret`, если он нужен вашему сценарию. Для диагностического получения обновлений без webhook доступен:
 
 ```javascript
 var updates = bot.getUpdates({
