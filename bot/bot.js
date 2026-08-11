@@ -2,12 +2,12 @@ var MaxBot = MaxBot || {};
 
 var MAXBOT_BASE_URL_ = "https://platform-api2.max.ru";
 
-function maxBotReadResponse_(response) {
+function maxBotReadResponse_(response, method, path) {
   var status = response.getResponseCode();
   var text = response.getContentText();
 
   if (status < 200 || status >= 300) {
-    throw new MaxBot.MaxError(status, text);
+    throw new MaxBot.MaxError(status, text, method, path);
   }
 
   return text ? JSON.parse(text) : null;
@@ -29,7 +29,7 @@ function maxBotRequest_(client, method, path, query, body) {
   return maxBotReadResponse_(UrlFetchApp.fetch(
     MAXBOT_BASE_URL_ + path + (queryString ? "?" + queryString : ""),
     options
-  ));
+  ), method, path);
 }
 
 function maxBotPath_(value) {
@@ -317,7 +317,7 @@ class MaxBotClient_ {
       method: "post",
       payload: { data: blob },
       muteHttpExceptions: true,
-    }));
+    }), "post", upload.url);
     var token = type === "video" || type === "audio" ? upload.token : uploaded.token;
     return MaxBot.attachment[type]({ token: token });
   }

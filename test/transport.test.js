@@ -72,9 +72,55 @@ test("неуспешный HTTP-ответ выбрасывает MaxError с HT
     () => MaxBot.create("token").getMe(),
     (error) => error instanceof MaxBot.MaxError &&
       error.status === 429 &&
+      error.code === "rate_limited" &&
+      error.description === "Slow down" &&
       error.responseText === '{"code":"rate_limited","message":"Slow down"}' &&
       error.response.code === "rate_limited" &&
+      error.method === "get" &&
+      error.path === "/me" &&
       error.message === "429: Slow down"
+  );
+});
+
+test("MaxError нормализует null, scalar и пустой неуспешный ответ", async (t) => {
+  const cases = [
+    ["null JSON", "null", "HTTP Error 500"],
+    ["scalar JSON", '"temporarily unavailable"', "temporarily unavailable"],
+    ["empty body", "", "HTTP Error 500"],
+  ];
+
+  for (const [name, body, description] of cases) {
+    await t.test(name, () => {
+      const MaxBot = loadMaxBot(() => response(500, body));
+
+      assert.throws(
+        () => MaxBot.create("token").getMe(),
+        (error) => error instanceof MaxBot.MaxError &&
+          error.status === 500 &&
+          error.code === "HTTP_500" &&
+          error.description === description &&
+          error.response.code === "HTTP_500" &&
+          error.response.message === description &&
+          error.method === "get" &&
+          error.path === "/me" &&
+          error.message === "500: " + description
+      );
+    });
+  }
+});
+
+test("query сериализует null и остальные определённые falsy-значения", () => {
+  const calls = [];
+  const MaxBot = loadMaxBot((url) => {
+    calls.push(url);
+    return response(200, "{}");
+  });
+
+  MaxBot.create("token").getUpdates({ marker: null, timeout: 0, limit: false, types: "" });
+
+  assert.equal(
+    calls[0],
+    "https://platform-api2.max.ru/updates?marker=null&timeout=0&limit=false&types="
   );
 });
 

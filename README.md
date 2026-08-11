@@ -98,13 +98,22 @@ bot.sendMessageToChat(chatId, "Изображение", {
 
 Клиент предоставляет прямые методы API: работа с профилем и командами, чатами и участниками, subscriptions, диагностическим `getUpdates`, сообщениями, callback-ответами и upload. Полный контракт методов и объектов helpers указан в [REFACTORING_PLAN.md](REFACTORING_PLAN.md).
 
-Ответ HTTP вне диапазона 2xx выбрасывает `MaxBot.MaxError`; в нём доступны `status`, `responseText` и распарсенный `response`. Ошибки сети, JSON и обработчиков не подавляются. Обрабатывайте их на границе вашего приложения, не логируя токены и секреты.
+Ответ HTTP вне диапазона 2xx выбрасывает `MaxBot.MaxError`; в нём доступны `status`, `code`, `description`, `response`, `responseText`, `method` и `path`. Ошибки сети, JSON и обработчиков не подавляются. Обрабатывайте их на границе вашего приложения, не логируя токены и секреты.
 
 MAX ограничивает отправку до 2 сообщений или callback answers в секунду на target. Библиотека не ставит запросы в очередь и не реализует rate limiting. Практический предел multipart-загрузки через GAS — 50 MB на запрос с учётом multipart overhead.
 
 ## Миграция с v1
 
 v1 не получает compatibility shim. Зафиксируйте прежнюю версию библиотеки для существующего проекта, перенесите отдельную копию на `MaxBot.create(token)`, registry и чистые helpers, затем переключите deployment. Устаревшие конструкторные и наследуемые API, изменяемые средства сборки объектов, прежняя пара полей update, token в query и устаревшие webhook-названия удалены.
+
+| v1 | v2 |
+|---|---|
+| `MaxBot.init(token)` / `MaxBot.createBot(...)` | `MaxBot.create(token)` |
+| `bot.onMessage` / `bot.onCallback` / `MaxBot.withCustomHandlers(...)` | `bot.on(...)` / `bot.command(...)` / `bot.hears(...)` / `bot.action(...)` |
+| `update.type` / `update.payload` | `update.update_type` и variant fields в `ctx.message` / `ctx.callback` |
+| `bot.getWebhooks()` / `bot.setWebhook(...)` / `bot.removeWebhook(...)` | `bot.getSubscriptions()` / `bot.subscribe(...)` / `bot.unsubscribe(...)` |
+| `bot.keyboard.callback(...).row().build()` | `MaxBot.inlineKeyboard([[MaxBot.button.callback(...)]])` |
+| `bot.photo` / `bot.video` / `bot.audio` / `bot.file` builders | `MaxBot.attachment.image(...)` / `video(...)` / `audio(...)` / `file(...)` |
 
 ## Перед выпуском
 

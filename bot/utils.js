@@ -3,7 +3,7 @@ function maxBotSerializeQuery_(params) {
 
   return Object.keys(params)
     .filter(function (key) {
-      return params[key] !== null && params[key] !== undefined;
+      return params[key] !== undefined;
     })
     .map(function (key) {
       return encodeURIComponent(key) + "=" + encodeURIComponent(params[key]);
