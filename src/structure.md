@@ -1,272 +1,131 @@
-# Структура проекта MaxBot
+# 🧱 Структура проекта MaxBot
 
-## 📁 Обзор структуры
+Этот документ объясняет, как устроен проект. Установка и готовые сценарии находятся в [README](../README.md), а сигнатуры публичного API — в [справочнике методов](metods.md).
 
-Ниже — рабочая структура v2: код библиотеки для Google Apps Script, примеры её подключения и Node.js-тесты.
+## 📁 Дерево проекта
 
 ```text
 MaxBot/
-├── README.md                 # Основная документация и быстрый старт
-├── package.json              # Команда запуска тестов
-├── .clasp.json               # Связь clasp с GAS-проектом, rootDir: bot
-├── bot/                      # Публикуемая GAS-библиотека
-│   ├── appsscript.json       # Manifest Apps Script
-│   ├── bot.js                # Клиент MAX API, handlers и webhook runtime
-│   ├── errors.js             # Ошибка MaxError
-│   ├── helpers.js            # Кнопки, attachments и fluent builders
-│   └── utils.js              # Сериализация и безопасное копирование данных
-├── examples/                 # Готовые сценарии для проекта-потребителя
-│   ├── webhook.js            # Web App, handlers и подписка webhook
-│   ├── keyboard.js           # Inline-клавиатура и callback
-│   ├── media.js              # Фото, видео и файл
-│   └── inheritance.js        # Собственный класс поверх MaxBot.Bot
-├── test/                     # Контрактные тесты на node:test
-│   ├── client.test.js        # Методы клиента и сообщения
-│   ├── helpers.test.js       # Helpers и builders
-│   ├── registry.test.js      # Registry, context и dispatch
-│   ├── transport.test.js     # HTTP transport, версии API и ошибки
-│   ├── upload.test.js        # Загрузка media
-│   ├── webhook.test.js       # Query secret и webhook pipeline
-│   └── helpers/gas.js        # Минимальная GAS-среда для тестов
-└── src/                      # Материалы проекта
-    ├── LICENSE               # Текст MIT License
-    ├── logo.jpg              # Логотип
-    ├── metods.md             # Полный справочник публичного API
-    └── structure.md          # Этот документ
+├── README.md                 # Установка и готовые примеры
+├── package.json              # Локальный запуск тестов
+├── bot/                      # Код, публикуемый как GAS-библиотека
+│   ├── appsscript.json       # Manifest Google Apps Script
+│   ├── bot.js                # Клиент, transport, handlers и webhook
+│   ├── errors.js             # MaxError
+│   ├── helpers.js            # Кнопки, attachments и builders
+│   └── utils.js              # Query и копирование данных
+├── examples/                 # Отдельные пользовательские сценарии
+│   ├── webhook.js
+│   ├── keyboard.js
+│   ├── media.js
+│   └── inheritance.js
+├── src/
+│   ├── LICENSE
+│   ├── logo.jpg
+│   ├── metods.md             # Полный справочник API
+│   └── structure.md          # Этот документ
+└── test/                     # Контрактные Node.js-тесты
+    ├── client.test.js
+    ├── helpers.test.js
+    ├── registry.test.js
+    ├── transport.test.js
+    ├── upload.test.js
+    ├── webhook.test.js
+    └── helpers/gas.js
 ```
 
-## 🔧 Код библиотеки
+Локальный `.clasp.json` указывает `rootDir: "bot"`, поэтому в Apps Script отправляются только runtime-файлы из `bot/`. Документация, примеры и Node.js-тесты в GAS-проект не попадают.
+
+## 🔧 Ответственность runtime-файлов
 
 ### [`bot/appsscript.json`](../bot/appsscript.json)
 
-Manifest публикуемого Apps Script-проекта:
-
-- включает runtime `V8`;
-- задаёт часовой пояс `Europe/Moscow`;
-- отправляет исключения в Stackdriver;
-- разрешает внешние HTTP-запросы через scope `script.external_request`.
-
-Именно внешний HTTP-доступ нужен `UrlFetchApp` для запросов к MAX API и загрузки media.
+Manifest включает V8, часовой пояс `Europe/Moscow`, журналирование исключений и scope для внешних HTTP-запросов.
 
 ### [`bot/bot.js`](../bot/bot.js)
 
-Центр библиотеки. Здесь находятся:
+Основной runtime:
 
-- HTTP transport к `https://platform-api.max.ru` и `https://platform-api2.max.ru`;
-- класс клиента, доступный потребителю как `MaxBot.Bot`;
-- фабрика `MaxBot.create(token, options)`;
-- registry обработчиков `on`, `command`, `hears`, `action`;
-- разбор webhook через `handleWebhook()` и dispatch через `handleUpdate()`;
-- методы чатов, сообщений, подписок, callback answers и загрузки media;
-- контекст handler-а с `reply()` и `answerCallback()`.
-
-HTTP-вызовы синхронны: transport собирает path, query и JSON body, добавляет токен в `Authorization`, вызывает `UrlFetchApp.fetch()` и возвращает разобранный ответ MAX.
+- создаёт независимые экземпляры клиента;
+- отправляет синхронные запросы через `UrlFetchApp`;
+- хранит registry обработчиков;
+- проверяет и разбирает webhook;
+- предоставляет методы MAX Bot API и context handlers;
+- выдаёт свежие keyboard/media builders через getters.
 
 ### [`bot/errors.js`](../bot/errors.js)
 
-Содержит публичный класс `MaxError`. Он создаётся для любого HTTP-ответа вне диапазона `2xx` и сохраняет полезную диагностику:
-
-- `status`, `code`, `description`;
-- разобранный `response` и исходный `responseText`;
-- HTTP `method` и API `path`.
-
-Сетевые ошибки и ошибки разбора JSON не маскируются.
+Нормализует неуспешные HTTP-ответы в публичный `MaxError`, сохраняя статус, код, описание, тело ответа, HTTP-метод и API path.
 
 ### [`bot/helpers.js`](../bot/helpers.js)
 
-Здесь живут JSON-фабрики и оба fluent builder-а:
-
-- `button.*` создаёт callback-, link-, contact-, location-, mini-app-, message- и clipboard-кнопки;
-- `attachment.*` создаёт image, video, audio, file, sticker, contact, location и share attachments;
-- `inlineKeyboard(rows)` собирает готовый `inline_keyboard`;
-- внутренний keyboard builder доступен через `bot.keyboard`;
-- внутренний media builder доступен через `bot.photo`, `bot.video`, `bot.audio` и `bot.file`.
-
-Каждый getter возвращает свежий builder, поэтому цепочки не делят состояние между сообщениями.
+Содержит фабрики кнопок и attachments, а также внутренние fluent builders клавиатур и media. Публичный доступ к ним идёт через globals `MaxBot.button`, `MaxBot.attachment`, `MaxBot.inlineKeyboard` и getters экземпляра.
 
 ### [`bot/utils.js`](../bot/utils.js)
 
-Небольшие служебные функции:
+Сериализует query-параметры, копирует определённые поля объектов и переводит публичные camelCase options в имена MAX API.
 
-- сериализуют query-параметры с `encodeURIComponent`;
-- рекурсивно копируют объекты и массивы, пропуская только `undefined`;
-- переводят публичные camelCase options в поля MAX API, например `updateTypes` → `update_types`.
+## 📦 Граница публичной библиотеки
 
-## 🌐 Архитектурный поток webhook
+После подключения с identifier `MaxBot` потребителю доступны только:
+
+| Global | Ответственность |
+|---|---|
+| `MaxBot.create` | создание клиента |
+| `MaxBot.Bot` | наследуемый класс клиента |
+| `MaxBot.MaxError` | ошибка HTTP-ответа MAX |
+| `MaxBot.inlineKeyboard` | ручная сборка inline-клавиатуры |
+| `MaxBot.button` | фабрики кнопок |
+| `MaxBot.attachment` | фабрики attachments |
+
+Внутренние symbols заканчиваются на `_`, поэтому Apps Script не выставляет их пользователю библиотеки.
+
+## 🌐 Поток webhook
 
 ```text
-MAX Bot API
-    │ POST <Web App URL>?secret=...
-    ▼
-GAS Web App
-    │ вызывает пользовательский doPost(e)
-    ▼
-bot.handleWebhook(e)
-    │ проверяет e.parameter.secret
-    │ читает и JSON.parse(e.postData.contents)
-    ▼
-bot.handleUpdate(update)
-    │ создаёт ctx и проходит registry по порядку
-    ▼
-on / command / hears / action handlers
-    │ ctx.reply(), ctx.answerCallback() или методы bot
-    ▼
-HTTP transport → MAX Bot API
+MAX
+  → POST Web App URL?secret=...
+  → пользовательский doPost(e)
+  → bot.handleWebhook(e)
+  → проверка e.parameter.secret
+  → JSON.parse(e.postData.contents)
+  → bot.handleUpdate(update)
+  → Context + registry handlers
+  → ctx.reply() / ctx.answerCallback() / методы bot
+  → UrlFetchApp → MAX API
 ```
 
-Функция `doPost(e)` находится в проекте бота-потребителя. Она остаётся короткой:
+Dispatch синхронный. Все совпавшие handlers выполняются в порядке регистрации; первая ошибка останавливает цепочку и выходит в `doPost` без маскировки.
 
-```javascript
-function doPost(e) {
-  return bot.handleWebhook(e);
-}
-```
+## 🔐 Граница Script Properties
 
-`handleWebhook()` сначала сверяет secret, затем проверяет `postData.contents`, разбирает update и передаёт его в `handleUpdate()`. После успешного синхронного dispatch возвращается `HtmlOutput` со строкой `OK`.
+Script Properties проекта бота и подключённой GAS-библиотеки — разные хранилища. Поэтому потребительский проект сам читает `MAX_BOT_TOKEN` и `MAX_WEBHOOK_SECRET`, затем передаёт значения в `MaxBot.create(token, options)`.
 
-`handleUpdate()` вызывает **все** совпавшие handlers в общем порядке регистрации. Первая выброшенная ошибка останавливает цепочку и выходит наружу без дополнительной обёртки.
+Библиотека не пытается получить свойства чужого проекта. `webhookSecret` хранится в экземпляре клиента и сравнивается с query-параметром входящего Web App URL.
 
-## 📦 Публичные globals GAS-библиотеки
+## 🧠 Состояние экземпляра
 
-После подключения библиотеки с identifier `MaxBot` доступны ровно эти globals:
+Каждый клиент хранит только собственные:
 
-| Global | Назначение |
-|---|---|
-| `MaxBot.create(token, options)` | Создать независимый клиент |
-| `MaxBot.Bot` | Базовый класс клиента для наследования |
-| `MaxBot.MaxError` | Ошибка неуспешного HTTP-ответа MAX |
-| `MaxBot.inlineKeyboard(rows)` | Собрать inline-клавиатуру вручную |
-| `MaxBot.button` | Фабрики кнопок |
-| `MaxBot.attachment` | Фабрики attachments |
+- token и options (`apiVersion`, `webhookSecret`, `parseMode`);
+- registry обработчиков;
+- настройки transport.
 
-Внутренние функции и классы заканчиваются на `_` и не входят в публичный surface библиотеки.
+Builders не являются singleton: каждый getter создаёт новый объект, поэтому цепочки разных сообщений не разделяют состояние.
 
-## ⚙️ Создание и конфигурация клиента
+Для доменных методов можно наследовать `MaxBot.Bot`; отдельные mixin или wrapper API библиотеке не нужны. Рабочий сценарий находится в [`examples/inheritance.js`](../examples/inheritance.js).
 
-Рекомендуемый вариант — объект options:
+## 🧪 Проверка
 
-```javascript
-var properties = PropertiesService.getScriptProperties();
-var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), {
-  apiVersion: "v1",
-  webhookSecret: properties.getProperty("MAX_WEBHOOK_SECRET"),
-  parseMode: "markdown",
-});
-```
-
-| Option | Значения | По умолчанию | Что делает |
-|---|---|---|---|
-| `apiVersion` | `"v1"`, `"v2"` | `"v1"` | Выбирает адрес MAX API; для v2 transport отключает проверку HTTPS-сертификата |
-| `webhookSecret` | непустая строка | отсутствует | Ожидаемое значение `e.parameter.secret` |
-| `parseMode` | `"markdown"`, `"html"` | отсутствует | Формат сообщений по умолчанию |
-
-Формат конкретного сообщения в `options.format` имеет приоритет над `parseMode`. Версия API передаётся свойством объекта: `MaxBot.create(token, { apiVersion: "v2" })`.
-
-Токен обязателен и должен быть непустой строкой. Каждый вызов `create()` возвращает отдельный клиент со своим token, options и registry handlers.
-
-## 🔐 Script Properties и query secret
-
-Script Properties читаются **в проекте-потребителе**, а полученные значения явно передаются в `MaxBot.create()`. Это важно из-за границы GAS-библиотеки: код подключённой библиотеки не получает Script Properties проекта бота как собственные.
-
-```javascript
-var properties = PropertiesService.getScriptProperties();
-var bot = MaxBot.create(
-  properties.getProperty("MAX_BOT_TOKEN"),
-  { webhookSecret: properties.getProperty("MAX_WEBHOOK_SECRET") }
-);
-```
-
-Для webhook секрет добавляется в URL как query-параметр:
-
-```javascript
-var webhookUrl = "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?secret=" +
-  encodeURIComponent(properties.getProperty("MAX_WEBHOOK_SECRET"));
-```
-
-Причина проста: GAS Web App не передаёт произвольный входящий заголовок MAX в `doPost(e)` как надёжно доступное поле. Поэтому `handleWebhook()` сравнивает `e.parameter.secret` с `webhookSecret` экземпляра **до** разбора JSON body.
-
-Полный сценарий регистрации показан в [`examples/webhook.js`](../examples/webhook.js).
-
-## 🧱 Builders
-
-### Клавиатура
-
-```javascript
-var keyboard = bot.keyboard
-  .callback("Да", "yes")
-  .callback("Нет", "no")
-  .row()
-  .link("Открыть MAX", "https://max.ru")
-  .build();
-```
-
-Метод `row()` начинает новую строку, а `build()` возвращает готовый attachment типа `inline_keyboard`. Его можно передать как `options.keyboard`; клиент добавит клавиатуру к `attachments` сообщения.
-
-### Media
-
-```javascript
-bot.sendMessage({
-  chatId: 123,
-  ...bot.photo.url("https://example.com/photo.jpg").caption("Фото").build(),
-});
-```
-
-Media builder принимает `url()`, GAS `blob()` или готовый upload `token()`, а `build()` возвращает фрагмент `{ text, options }` для `sendMessage()`.
-
-- Image URL помещается в attachment напрямую.
-- URL видео, аудио или файла сначала скачивается как Blob, затем загружается в MAX.
-- Blob загружается в MAX сразу.
-- Готовый token не требует загрузки.
-
-## 🧬 Наследование
-
-`MaxBot.Bot` — публичный базовый класс с тем же конструктором и API, что у клиента из `MaxBot.create()`. Наследование удобно, когда доменные операции должны стать методами бота:
-
-```javascript
-class ShopBot extends MaxBot.Bot {
-  sendOrder(chatId, orderId) {
-    return this.sendMessage({ chatId: chatId, text: "Заказ №" + orderId });
-  }
-}
-
-var bot = new ShopBot(token, { parseMode: "markdown" });
-```
-
-Рабочий минимальный пример: [`examples/inheritance.js`](../examples/inheritance.js).
-
-## 📚 Примеры
-
-- [`examples/webhook.js`](../examples/webhook.js) — полный Web App: конфигурация, handlers, `doPost`, команды и подписка.
-- [`examples/keyboard.js`](../examples/keyboard.js) — fluent keyboard и regexp action handler.
-- [`examples/media.js`](../examples/media.js) — image URL, video URL и GAS Blob.
-- [`examples/inheritance.js`](../examples/inheritance.js) — собственный метод в наследнике `MaxBot.Bot`.
-
-## 🧪 Тесты
-
-Тесты запускаются встроенным runner-ом Node.js:
+`test/helpers/gas.js` загружает runtime в VM с минимальным окружением GAS. Остальные тесты фиксируют transport, публичный surface, handlers, webhook, builders, upload и ошибки.
 
 ```bash
 npm test
 ```
 
-- [`test/client.test.js`](../test/client.test.js) фиксирует endpoint-контракты, `sendMessage()` и публичные методы клиента.
-- [`test/helpers.test.js`](../test/helpers.test.js) проверяет фабрики, копирование входных данных и fluent builders.
-- [`test/registry.test.js`](../test/registry.test.js) проверяет порядок handlers, matching и поля context.
-- [`test/transport.test.js`](../test/transport.test.js) проверяет globals библиотеки, HTTP transport, версии API и `MaxError`.
-- [`test/upload.test.js`](../test/upload.test.js) проверяет двухшаговую загрузку media и источники builder-а.
-- [`test/webhook.test.js`](../test/webhook.test.js) проверяет query secret, JSON parsing и dispatch webhook.
-- [`test/helpers/gas.js`](../test/helpers/gas.js) загружает файлы `bot/` в VM с минимальными mock-объектами GAS.
+## 🔗 Куда дальше
 
-## 🖼️ Материалы проекта
-
-- [`src/LICENSE`](LICENSE) — MIT License.
-- [`src/logo.jpg`](logo.jpg) — логотип, используемый в документации проекта.
-- [`src/metods.md`](metods.md) — справочник публичных методов и builders.
-- [`src/structure.md`](structure.md) — актуальная карта v2.
-
-## 🔗 Ссылки
-
-- [Основная документация MaxBot](../README.md)
+- [README: подключение и готовые сценарии](../README.md)
+- [Полный справочник методов](metods.md)
+- [Примеры](../examples)
 - [MAX Bot API](https://dev.max.ru/docs-api)
-- [Google Apps Script](https://script.google.com/)
-- [Репозиторий MaxBot](https://github.com/Guf-Hub/MaxBot)
