@@ -130,11 +130,47 @@ test("sendMessage принимает один объект, один адрес�
   assert.throws(() => bot.sendMessage({ chatId: 1, userId: 2, text: "both" }), /exactly one/i);
 });
 
+test("create options применяет parseMode как format сообщений по умолчанию", () => {
+  const calls = [];
+  const MaxBot = loadMaxBot((url, options) => {
+    calls.push({ url, options });
+    return response(200, '{"ok":true}');
+  });
+
+  MaxBot.create("token", { parseMode: "markdown" })
+    .sendMessage({ chatId: 1, text: "hello" });
+
+  assert.deepEqual(JSON.parse(calls[0].options.payload), {
+    text: "hello",
+    format: "markdown",
+  });
+});
+
+test("options.format сообщения переопределяет parseMode экземпляра", () => {
+  const calls = [];
+  const MaxBot = loadMaxBot((url, options) => {
+    calls.push({ url, options });
+    return response(200, '{"ok":true}');
+  });
+
+  MaxBot.create("token", { parseMode: "markdown" }).sendMessage({
+    chatId: 1,
+    text: "hello",
+    options: { format: "html" },
+  });
+
+  assert.deepEqual(JSON.parse(calls[0].options.payload), {
+    text: "hello",
+    format: "html",
+  });
+});
+
 test("create и наследуемый MaxBot.Bot возвращают независимые клиенты с точным surface", () => {
   const MaxBot = loadMaxBot(() => response(200, "{}"));
 
   assert.throws(() => MaxBot.create(), /token/i);
   assert.throws(() => MaxBot.create("   "), /token/i);
+  assert.throws(() => MaxBot.create("token", { parseMode: "text" }), /parse|markdown|html/i);
 
   const first = MaxBot.create("first");
   const second = MaxBot.create("second");

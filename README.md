@@ -15,7 +15,11 @@
 
 ```javascript
 var properties = PropertiesService.getScriptProperties();
-var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"));
+var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), {
+  apiVersion: "v1",
+  webhookSecret: properties.getProperty("MAX_WEBHOOK_SECRET"),
+  parseMode: "markdown",
+});
 
 bot.command("start", function (ctx) {
   ctx.reply("Здравствуйте!", {
@@ -53,12 +57,14 @@ function setupBot() {
 По умолчанию используется API `v1` (`https://platform-api.max.ru`) с обычной проверкой HTTPS-сертификата. Новый адрес можно выбрать явно:
 
 ```javascript
-var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), "v2");
+var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), {
+  apiVersion: "v2",
+});
 ```
 
-Допускаются только версии `"v1"` и `"v2"`. В Google Apps Script `v2` может завершиться `SSL Error` из-за сертификата Минцифры.
+`apiVersion` принимает только `"v1"` или `"v2"`. `parseMode` задаёт формат всех сообщений по умолчанию (`"markdown"` или `"html"`), а `options.format` отдельного сообщения переопределяет его. В Google Apps Script `v2` может завершиться `SSL Error` из-за сертификата Минцифры.
 
-Webhook URL содержит query-параметр `secret`, потому что Google Apps Script не передаёт произвольные входящие HTTP-заголовки в `doPost(e)`. Библиотека проверяет `e.parameter.secret` до обработки тела запроса.
+Webhook URL содержит query-параметр `secret`, потому что Google Apps Script не передаёт произвольные входящие HTTP-заголовки в `doPost(e)`. Библиотека получает ожидаемый секрет через `webhookSecret` при создании клиента и проверяет `e.parameter.secret` до обработки тела запроса. Это важно: Script Properties проекта бота недоступны внутри подключённой GAS-библиотеки.
 
 Обработчики `on`, `command`, `hears` и `action` выполняются синхронно в порядке регистрации. В `ctx` доступны `update`, `updateType`, `message`, `callback`, `user`, `chatId`, `messageId`, `match`, `reply()` и `answerCallback()`.
 

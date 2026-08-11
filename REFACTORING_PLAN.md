@@ -2,7 +2,7 @@
 
 ## 1. Результат
 
-MaxBot v2 — webhook-first библиотека для Google Apps Script V8 на нативном JavaScript. Потребитель подключает опубликованную GAS-библиотеку, создаёт клиента через `MaxBot.create(token)`, регистрирует обработчики и передаёт официальный объект `Update` в `handleUpdate`.
+MaxBot v2 — webhook-first библиотека для Google Apps Script V8 на нативном JavaScript. Потребитель подключает опубликованную GAS-библиотеку, создаёт клиента через `MaxBot.create(token, options)`, регистрирует обработчики и передаёт официальный объект `Update` в `handleUpdate`.
 
 Версия v2 является намеренно несовместимой с v1. В runtime не будет npm-пакетов, TypeScript, сборки, полифилов или сторонних зависимостей. Node.js и встроенный `node:test` используются только локально для контрактных тестов.
 
@@ -17,14 +17,14 @@ Runtime — только GAS V8 и встроенные `UrlFetchApp`, `Properti
 ### 3.1. Namespace и создание клиента
 
 ```javascript
-const bot = MaxBot.create(token, apiVersion);
+const bot = MaxBot.create(token, { apiVersion, webhookSecret, parseMode });
 ```
 
-`create(token, apiVersion)` проверяет, что token — непустая строка, и возвращает новый независимый экземпляр. `apiVersion` принимает только `"v1"` или `"v2"`; совместимый с GAS `v1` используется по умолчанию. Токен хранится только внутри экземпляра. `MaxBot.Bot` экспортируется для пользовательского наследования; каждый builder создаётся заново через getter клиента и не является singleton.
+`create(token, options)` проверяет, что token — непустая строка, и возвращает новый независимый экземпляр. `options.apiVersion` принимает только `"v1"` или `"v2"`; совместимый с GAS `v1` используется по умолчанию. `options.webhookSecret` хранит ожидаемый query-секрет, а `options.parseMode` задаёт `"markdown"` или `"html"` для сообщений по умолчанию. Токен и настройки хранятся только внутри экземпляра. `MaxBot.Bot` экспортируется для пользовательского наследования; каждый builder создаётся заново через getter клиента и не является singleton.
 
 Публичные члены namespace:
 
-- `MaxBot.create(token, apiVersion)`;
+- `MaxBot.create(token, options)`;
 - `MaxBot.Bot`;
 - `MaxBot.inlineKeyboard(rows)`;
 - `MaxBot.button` с семью фабриками кнопок;
@@ -189,7 +189,7 @@ Context мал и вычисляется из variant-полей официал�
 
 Публичный `bot.handleWebhook(e)` выполняет строго следующий контракт:
 
-1. читает ожидаемый `MAX_WEBHOOK_SECRET` из Script Properties и сравнивает с `e.parameter.secret`;
+1. сравнивает `e.parameter.secret` с `webhookSecret`, переданным при создании клиента;
 2. при отсутствующем/неверном secret бросает ошибку до разбора body и не логирует значения;
 3. проверяет `e.postData.contents`, выполняет `JSON.parse`;
 4. вызывает `bot.handleUpdate(update)` без catch, чтобы ошибки handlers не превращались в ложный успех;
@@ -228,7 +228,7 @@ Manifest оставляет `runtimeVersion: "V8"`, timezone/exception logging �
 ### Этап 3. Registry, Context, webhook — выполнен локально
 
 - Реализовать generic registry и Context поверх `update_type`/variant fields.
-- Реализовать `handleWebhook(e)` с path secret и Script Properties; пример `doPost(e)` оставить однострочным.
+- Реализовать `handleWebhook(e)` с query secret из настроек клиента; пример `doPost(e)` оставить однострочным.
 - Gate: все совпадения идут по порядку; string/regexp match корректны; unknown update проходит в `*`; первая ошибка прекращает цепочку; Context и shortcuts используют правильные ids.
 
 ### Этап 4. Очистка и документация — выполнен локально
@@ -239,7 +239,7 @@ Manifest оставляет `runtimeVersion: "V8"`, timezone/exception logging �
 
 ### Этап 5. Реальная GAS проверка и выпуск — ожидает выполнения
 
-- Развернуть отдельный smoke script, задать Script Properties, опубликовать Web App и подписать тестового бота на URL с path secret.
+- Развернуть отдельный smoke script, задать Script Properties, опубликовать Web App и подписать тестового бота на URL с query secret.
 - Проверить HTTP-успех subscription, доставку `message_created` и `message_callback`, порядок двух handlers, `ctx.reply`, `ctx.answerCallback`, invalid-secret path и видимость ошибок execution log.
 - Gate: облачный smoke фиксирует фактический статус ответа и delivery, а отдельный потребительский GAS-проект видит `MaxBot.create`, helpers и методы экземпляра через namespace библиотеки; локальные tests зелёные; затем создаётся новая immutable версия GAS-библиотеки и release notes v2.
 
@@ -257,13 +257,13 @@ v1 не получает compatibility shim. Рекомендуемый пере
 | media builders | `bot.photo/video/audio/file` с `.url/.blob/.token` |
 | `update.type/update.payload` | `update.update_type` и variant fields через Context |
 
-Major release notes должны перечислить каждый удалённый symbol, новый Authorization contract, ограничение 50 MB, новый webhook URL и обязательную ротацию path secret. Публикуется новый номер версии GAS-библиотеки; существующая v1 версия не перезаписывается.
+Major release notes должны перечислить каждый удалённый symbol, новый Authorization contract, ограничение 50 MB, новый webhook URL и обязательную ротацию query secret. Публикуется новый номер версии GAS-библиотеки; существующая v1 версия не перезаписывается.
 
 ## 12. Риски и меры
 
 - **Изменение MAX schema.** Generic `on` не ограничен enum; official fixtures обновляются вместе с документацией.
 - **GAS не раскрывает headers/status control.** Path secret и cloud smoke обязательны; отсутствие header validation явно документируется.
-- **Утечка path secret через URL.** Secret не логируется, хранится в Script Properties, делается длинным и ротируется сменой subscription URL.
+- **Утечка query secret через URL.** Secret не логируется библиотекой, хранится в Script Properties проекта бота, делается длинным и ротируется сменой subscription URL.
 - **Большие media.** README фиксирует эффективный предел GAS URL Fetch POST 50 MB с учётом multipart overhead; библиотека не читает весь Blob повторно ради приблизительной предварительной проверки, а ошибка UrlFetchApp остаётся явной.
 - **Дубли при ручном retry.** Библиотека не повторяет запросы; приложение принимает решение с учётом идемпотентности.
 - **Breaking migration.** v1 остаётся доступна как закреплённая версия, v2 выпускается новым номером и с таблицей перехода.

@@ -68,6 +68,26 @@ test("явная версия v2 использует api2 и отключает
   );
 });
 
+test("create options принимает apiVersion свойством объекта", () => {
+  const calls = [];
+  const MaxBot = loadMaxBot((url, options) => {
+    calls.push({ url, options: JSON.parse(JSON.stringify(options)) });
+    return response(200, '{"ok":true}');
+  });
+
+  MaxBot.create("token", { apiVersion: "v2" }).getMe();
+
+  assert.deepEqual(calls, [{
+    url: "https://platform-api2.max.ru/me",
+    options: {
+      method: "get",
+      headers: { Authorization: "token" },
+      muteHttpExceptions: true,
+      validateHttpsCertificates: false,
+    },
+  }]);
+});
+
 test("передаёт JSON payload только когда body существует", () => {
   const calls = [];
   const MaxBot = loadMaxBot((url, options) => {

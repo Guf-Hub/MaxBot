@@ -142,12 +142,27 @@ class MaxBotContext_ {
 }
 
 class MaxBotClient_ {
-  constructor(token, apiVersion) {
+  constructor(token, options) {
     this.token_ = token;
+    var settings = typeof options === "string" ? { apiVersion: options } : options || {};
+    if (!maxBotIsPlainObject_(settings)) {
+      throw new Error("MAX bot options must be an object");
+    }
+    var apiVersion = settings.apiVersion;
     if (apiVersion !== undefined && ["v1", "v2"].indexOf(apiVersion) === -1) {
       throw new Error("MAX API version must be v1 or v2");
     }
+    if (settings.webhookSecret !== undefined &&
+        (typeof settings.webhookSecret !== "string" || settings.webhookSecret === "")) {
+      throw new Error("MAX webhook secret must be a non-empty string");
+    }
+    if (settings.parseMode !== undefined &&
+        ["markdown", "html"].indexOf(settings.parseMode) === -1) {
+      throw new Error("MAX parseMode must be markdown or html");
+    }
     this.baseUrl_ = apiVersion === "v2" ? MAXBOT_API2_BASE_URL_ : MAXBOT_BASE_URL_;
+    this.webhookSecret_ = settings.webhookSecret;
+    this.parseMode_ = settings.parseMode;
     this.registry_ = [];
   }
 
@@ -214,10 +229,8 @@ class MaxBotClient_ {
 
   /** Validates and dispatches a Google Apps Script doPost event. @param {Object} e @return {GoogleAppsScript.HTML.HtmlOutput} */
   handleWebhook(e) {
-    var expectedSecret = PropertiesService.getScriptProperties()
-      .getProperty("MAX_WEBHOOK_SECRET");
     var actualSecret = e && e.parameter && e.parameter.secret;
-    if (!expectedSecret || actualSecret !== expectedSecret) {
+    if (!this.webhookSecret_ || actualSecret !== this.webhookSecret_) {
       throw new Error("Invalid webhook secret");
     }
     if (!e.postData || typeof e.postData.contents !== "string" ||
@@ -420,8 +433,11 @@ class MaxBotClient_ {
     if (options && options.disableLinkPreview !== undefined) {
       query.disable_link_preview = options.disableLinkPreview;
     }
-    return maxBotRequest_(this, "post", "/messages", query,
-      maxBotMessageBody_(message.text, options));
+    var body = maxBotMessageBody_(message.text, options);
+    if (body.format === undefined && this.parseMode_ !== undefined) {
+      body.format = this.parseMode_;
+    }
+    return maxBotRequest_(this, "post", "/messages", query, body);
   }
 
   /** Edits a message. @param {string} messageId @param {Object} body @return {Object} */
@@ -452,10 +468,10 @@ class MaxBotClient_ {
 
 var Bot = MaxBotClient_;
 
-/** Creates a MAX bot client. @param {string} token @param {string=} apiVersion v1 or v2. @return {MaxBotClient_} */
-function create(token, apiVersion) {
+/** Creates a MAX bot client. @param {string} token @param {Object|string=} options Client settings or legacy API version. @return {MaxBotClient_} */
+function create(token, options) {
   if (typeof token !== "string" || token.trim() === "") {
     throw new Error("MAX bot token must be a non-empty string");
   }
-  return new Bot(token, apiVersion);
+  return new Bot(token, options);
 }

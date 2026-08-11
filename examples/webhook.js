@@ -1,5 +1,9 @@
 var properties = PropertiesService.getScriptProperties();
-var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"));
+var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), {
+  apiVersion: "v1",
+  webhookSecret: properties.getProperty("MAX_WEBHOOK_SECRET"),
+  parseMode: "markdown",
+});
 
 bot.command("start", function (ctx) {
   ctx.reply("Здравствуйте!", {
