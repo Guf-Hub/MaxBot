@@ -23,8 +23,8 @@ function doPost(e) { return bot.handleWebhook(e); }
 function setupBot() {
   bot.setMyCommands([{ name: "start", description: "Запустить бота" }]);
 
-  var url = "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec/" +
-    properties.getProperty("MAX_WEBHOOK_SECRET");
+  var url = "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?secret=" +
+    encodeURIComponent(properties.getProperty("MAX_WEBHOOK_SECRET"));
 
   return bot.subscribe(url, {
     updateTypes: ["message_created", "message_callback"],
@@ -35,6 +35,6 @@ function removeCommands() { return bot.deleteMyCommands(); }
 function removeWebhook() { return bot.unsubscribe(getWebhookUrl_()); }
 
 function getWebhookUrl_() {
-  return "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec/" +
-    properties.getProperty("MAX_WEBHOOK_SECRET");
+  return "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?secret=" +
+    encodeURIComponent(properties.getProperty("MAX_WEBHOOK_SECRET"));
 }

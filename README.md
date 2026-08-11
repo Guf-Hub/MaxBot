@@ -41,8 +41,8 @@ function setupBot() {
     { name: "start", description: "Запустить бота" },
   ]);
 
-  var url = "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec/" +
-    properties.getProperty("MAX_WEBHOOK_SECRET");
+  var url = "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?secret=" +
+    encodeURIComponent(properties.getProperty("MAX_WEBHOOK_SECRET"));
 
   return bot.subscribe(url, {
     updateTypes: ["message_created", "message_callback"],
@@ -58,7 +58,7 @@ var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), "v2");
 
 Допускаются только версии `"v1"` и `"v2"`. В Google Apps Script `v2` может завершиться `SSL Error` из-за сертификата Минцифры.
 
-Webhook URL содержит секрет, потому что Google Apps Script не передаёт произвольные входящие HTTP-заголовки в `doPost(e)`. Библиотека проверяет `e.pathInfo` до обработки тела запроса.
+Webhook URL содержит query-параметр `secret`, потому что Google Apps Script не передаёт произвольные входящие HTTP-заголовки в `doPost(e)`. Библиотека проверяет `e.parameter.secret` до обработки тела запроса.
 
 Обработчики `on`, `command`, `hears` и `action` выполняются синхронно в порядке регистрации. В `ctx` доступны `update`, `updateType`, `message`, `callback`, `user`, `chatId`, `messageId`, `match`, `reply()` и `answerCallback()`.
 

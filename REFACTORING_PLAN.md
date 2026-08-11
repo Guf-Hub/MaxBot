@@ -6,7 +6,7 @@ MaxBot v2 — webhook-first библиотека для Google Apps Script V8 н
 
 Версия v2 является намеренно несовместимой с v1. В runtime не будет npm-пакетов, TypeScript, сборки, полифилов или сторонних зависимостей. Node.js и встроенный `node:test` используются только локально для контрактных тестов.
 
-Источники решений: [MAX Bot API](https://dev.max.ru/docs-api) для endpoints и schema; [Google Apps Script Web Apps](https://developers.google.com/apps-script/guides/web) для `doPost(e)`, `e.pathInfo`, `e.postData` и output; [Google Apps Script quotas](https://developers.google.com/apps-script/guides/services/quotas) для лимита URL Fetch POST 50 MB.
+Источники решений: [MAX Bot API](https://dev.max.ru/docs-api) для endpoints и schema; [Google Apps Script Web Apps](https://developers.google.com/apps-script/guides/web) для `doPost(e)`, `e.parameter`, `e.postData` и output; [Google Apps Script quotas](https://developers.google.com/apps-script/guides/services/quotas) для лимита URL Fetch POST 50 MB.
 
 ## 2. Жёсткие границы
 
@@ -185,19 +185,19 @@ Context мал и вычисляется из variant-полей официал�
 
 ## 8. Webhook для GAS
 
-Пример v2 хранит `MAX_BOT_TOKEN` и `MAX_WEBHOOK_SECRET` в Script Properties. Секрет — длинный случайный URL-safe path segment; subscription URL имеет вид `.../exec/<secret>`. `.env.local` с теми же именами применяется только локальными тестами и никогда не читается GAS runtime.
+Пример v2 хранит `MAX_BOT_TOKEN` и `MAX_WEBHOOK_SECRET` в Script Properties. Секрет — длинная случайная URL-safe строка; subscription URL имеет вид `.../exec?secret=<secret>`. `.env.local` с теми же именами применяется только локальными тестами и никогда не читается GAS runtime.
 
 Публичный `bot.handleWebhook(e)` выполняет строго следующий контракт:
 
-1. читает ожидаемый `MAX_WEBHOOK_SECRET` из Script Properties и сравнивает с `e.pathInfo`;
+1. читает ожидаемый `MAX_WEBHOOK_SECRET` из Script Properties и сравнивает с `e.parameter.secret`;
 2. при отсутствующем/неверном secret бросает ошибку до разбора body и не логирует значения;
 3. проверяет `e.postData.contents`, выполняет `JSON.parse`;
 4. вызывает `bot.handleUpdate(update)` без catch, чтобы ошибки handlers не превращались в ложный успех;
 5. после успеха возвращает `HtmlService.createHtmlOutput("OK")`.
 
-Потребительская точка входа остаётся однострочной: `function doPost(e) { return bot.handleWebhook(e); }`. URL для `subscribe` один раз формируется как `${ScriptApp.getService().getUrl()}/${MAX_WEBHOOK_SECRET}` в setup-функции потребительского проекта; токен бота в URL не попадает.
+Потребительская точка входа остаётся однострочной: `function doPost(e) { return bot.handleWebhook(e); }`. URL для `subscribe` один раз формируется как `${ScriptApp.getService().getUrl()}?secret=${encodeURIComponent(MAX_WEBHOOK_SECRET)}` в setup-функции потребительского проекта; токен бота в URL не попадает.
 
-Это осознанный обход ограничения GAS: `doPost(e)` не предоставляет request headers, поэтому присланный MAX header-secret нельзя надёжно прочитать. Query string для секрета не используется. Локальный mock не считается доказательством webhook-доставки.
+Это осознанный обход ограничения GAS: `doPost(e)` не предоставляет request headers, поэтому присланный MAX header-secret нельзя надёжно прочитать. Секрет передаётся в query-параметре `secret`. Локальный mock не считается доказательством webhook-доставки.
 
 ## 9. Целевая структура
 

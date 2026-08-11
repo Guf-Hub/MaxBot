@@ -15,17 +15,17 @@ function runtime() {
   return { context, properties, bot: context.create("token") };
 }
 
-test("handleWebhook сверяет pathInfo только с фиксированным Script Property до JSON parse", () => {
+test("handleWebhook сверяет query secret с фиксированным Script Property до JSON parse", () => {
   const { properties, bot } = runtime();
 
   assert.throws(
-    () => bot.handleWebhook({ pathInfo: "anything", postData: { contents: "not json" } }),
+    () => bot.handleWebhook({ parameter: { secret: "anything" }, postData: { contents: "not json" } }),
     (error) => !(error instanceof SyntaxError) && /secret/i.test(error.message)
   );
 
   properties.setProperty("MAX_WEBHOOK_SECRET", "expected-secret");
   assert.throws(
-    () => bot.handleWebhook({ pathInfo: "wrong-secret", postData: { contents: "not json" } }),
+    () => bot.handleWebhook({ parameter: { secret: "wrong-secret" }, postData: { contents: "not json" } }),
     (error) => !(error instanceof SyntaxError) && /secret/i.test(error.message)
   );
 });
@@ -35,9 +35,9 @@ test("handleWebhook требует postData.contents после успешной
   properties.setProperty("MAX_WEBHOOK_SECRET", "expected-secret");
 
   for (const event of [
-    { pathInfo: "expected-secret" },
-    { pathInfo: "expected-secret", postData: {} },
-    { pathInfo: "expected-secret", postData: { contents: "" } },
+    { parameter: { secret: "expected-secret" } },
+    { parameter: { secret: "expected-secret" }, postData: {} },
+    { parameter: { secret: "expected-secret" }, postData: { contents: "" } },
   ]) {
     assert.throws(() => bot.handleWebhook(event), /postData|contents|body/i);
   }
@@ -51,7 +51,7 @@ test("handleWebhook парсит update, синхронно dispatch-ит и в�
   const update = { update_type: "message_created", message: { body: { text: "hello", mid: "m1" } } };
 
   const output = bot.handleWebhook({
-    pathInfo: "expected-secret",
+    parameter: { secret: "expected-secret" },
     headers: { "X-Max-Bot-Api-Secret": "ignored-header" },
     postData: { contents: JSON.stringify(update) },
   });
@@ -65,11 +65,11 @@ test("handleWebhook не ловит ошибки JSON, validation и handlers", 
   properties.setProperty("MAX_WEBHOOK_SECRET", "expected-secret");
 
   assert.throws(
-    () => bot.handleWebhook({ pathInfo: "expected-secret", postData: { contents: "not json" } }),
+    () => bot.handleWebhook({ parameter: { secret: "expected-secret" }, postData: { contents: "not json" } }),
     SyntaxError
   );
   assert.throws(
-    () => bot.handleWebhook({ pathInfo: "expected-secret", postData: { contents: "{}" } }),
+    () => bot.handleWebhook({ parameter: { secret: "expected-secret" }, postData: { contents: "{}" } }),
     /update/i
   );
 
@@ -77,7 +77,7 @@ test("handleWebhook не ловит ошибки JSON, validation и handlers", 
   bot.on("*", () => { throw expected; });
   assert.throws(
     () => bot.handleWebhook({
-      pathInfo: "expected-secret",
+      parameter: { secret: "expected-secret" },
       postData: { contents: '{"update_type":"future_update"}' },
     }),
     (error) => error === expected

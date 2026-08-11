@@ -216,7 +216,8 @@ class MaxBotClient_ {
   handleWebhook(e) {
     var expectedSecret = PropertiesService.getScriptProperties()
       .getProperty("MAX_WEBHOOK_SECRET");
-    if (!expectedSecret || !e || e.pathInfo !== expectedSecret) {
+    var actualSecret = e && e.parameter && e.parameter.secret;
+    if (!expectedSecret || actualSecret !== expectedSecret) {
       throw new Error("Invalid webhook secret");
     }
     if (!e.postData || typeof e.postData.contents !== "string" ||
