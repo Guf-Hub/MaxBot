@@ -162,6 +162,7 @@ desktop.ini
 # Локальный снимок v1 и изолированные рабочие деревья
 v1/
 .worktrees/
+.superpowers/
 .claspignore
 clasp.md
 *.gs
