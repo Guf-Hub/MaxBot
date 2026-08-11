@@ -360,6 +360,129 @@ bot.action(/^number:([1-5])$/, function (ctx) {
 
 Чтобы получать нажатия, добавьте `message_callback` в `updateTypes` webhook-подписки.
 
+### Опрос с сохранением состояния
+
+В GAS каждый webhook запускается отдельно, поэтому текущий шаг и ответы сохраняются в `Script Properties`. Ключ содержит `chatId` и `userId`: пользователи могут проходить опрос параллельно в разных чатах.
+
+```javascript
+var surveyProperties = PropertiesService.getScriptProperties();
+
+function surveyKey_(ctx) {
+  return "survey:" + ctx.chatId + ":" + ctx.user.user_id;
+}
+
+function readSurvey_(ctx) {
+  var value = surveyProperties.getProperty(surveyKey_(ctx));
+  return value ? JSON.parse(value) : null;
+}
+
+function writeSurvey_(ctx, survey) {
+  surveyProperties.setProperty(surveyKey_(ctx), JSON.stringify(survey));
+}
+
+bot.command("survey", function (ctx) {
+  writeSurvey_(ctx, { step: "name" });
+  return ctx.reply("Как вас зовут?");
+});
+
+bot.command("cancel", function (ctx) {
+  surveyProperties.deleteProperty(surveyKey_(ctx));
+  return ctx.reply("Опрос отменён.");
+});
+
+bot.on("message_created", function (ctx) {
+  var survey = readSurvey_(ctx);
+  var text = ctx.message && ctx.message.body && ctx.message.body.text;
+
+  if (!survey || !text || /^\//.test(text)) return;
+  text = text.trim();
+  if (!text) return;
+
+  if (survey.step === "name") {
+    survey.name = text;
+    survey.step = "gender";
+    writeSurvey_(ctx, survey);
+
+    return ctx.reply("Укажите пол:", {
+      keyboard: bot.keyboard
+        .callback("Мужской", "survey:gender:male")
+        .callback("Женский", "survey:gender:female")
+        .callback("Не указывать", "survey:gender:none")
+        .build(),
+    });
+  }
+
+  if (survey.step === "age") {
+    var age = Number(text);
+
+    if (!Number.isInteger(age) || age < 1 || age > 120) {
+      return ctx.reply("Введите возраст целым числом от 1 до 120.");
+    }
+
+    survey.age = age;
+    survey.step = "country";
+    writeSurvey_(ctx, survey);
+
+    return ctx.reply("Выберите страну:", {
+      keyboard: bot.keyboard
+        .callback("Россия", "survey:country:russia")
+        .callback("США", "survey:country:usa")
+        .callback("Италия", "survey:country:italy")
+        .callback("Другое", "survey:country:other")
+        .build(),
+    });
+  }
+});
+
+bot.action(/^survey:gender:(male|female|none)$/, function (ctx) {
+  var survey = readSurvey_(ctx);
+  var genders = {
+    male: "Мужской",
+    female: "Женский",
+    none: "Не указывать",
+  };
+
+  if (!survey || survey.step !== "gender") {
+    return ctx.answerCallback({ notification: "Этот шаг уже завершён" });
+  }
+
+  survey.gender = genders[ctx.match[1]];
+  survey.step = "age";
+  writeSurvey_(ctx, survey);
+
+  ctx.answerCallback({ notification: "Выбрано: " + survey.gender });
+  return ctx.reply("Сколько вам лет?");
+});
+
+bot.action(/^survey:country:(russia|usa|italy|other)$/, function (ctx) {
+  var survey = readSurvey_(ctx);
+  var countries = {
+    russia: "Россия",
+    usa: "США",
+    italy: "Италия",
+    other: "Другое",
+  };
+
+  if (!survey || survey.step !== "country") {
+    return ctx.answerCallback({ notification: "Опрос уже завершён" });
+  }
+
+  survey.country = countries[ctx.match[1]];
+  surveyProperties.deleteProperty(surveyKey_(ctx));
+
+  ctx.answerCallback({ notification: "Страна: " + survey.country });
+  return ctx.reply([
+    "Анкета заполнена:",
+    "Имя: " + survey.name,
+    "Пол: " + survey.gender,
+    "Возраст: " + survey.age,
+    "Страна: " + survey.country,
+  ].join("\n"), { format: null });
+});
+```
+
+Для этого примера подпишите webhook на `message_created` и `message_callback`. Команды `/survey` и `/cancel` также можно добавить через `bot.setMyCommands()`.
+
 Доступные методы builder: `callback`, `link`, `requestContact`, `requestGeoLocation`, `openApp`, `message`, `clipboard`, `row` и `build`.
 
 Для ручной сборки используйте `MaxBot.inlineKeyboard()` и `MaxBot.button.*`:
