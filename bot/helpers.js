@@ -1,5 +1,7 @@
 var MaxBot = MaxBot || {};
 
+// Pure factories exposed through the MaxBot namespace.
+
 MaxBot.inlineKeyboard = function (rows) {
   return maxBotCopyDefined_({
     type: "inline_keyboard",

@@ -75,3 +75,12 @@ test("inlineKeyboard копирует rows и не изменяет вход", (
   keyboard.payload.buttons[0][0].payload.id = 1;
   assert.equal(rows[0][0].payload.id, 0);
 });
+
+test("VM loader загружает v2 helpers до client runtime", () => {
+  const MaxBot = loadMaxBot(() => response());
+
+  assert.equal(typeof MaxBot.inlineKeyboard, "function");
+  assert.equal(typeof MaxBot.button.callback, "function");
+  assert.equal(typeof MaxBot.attachment.image, "function");
+  assert.equal(typeof MaxBot.create, "function");
+});

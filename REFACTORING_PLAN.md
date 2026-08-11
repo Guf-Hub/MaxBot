@@ -200,43 +200,43 @@ Context мал и вычисляется из variant-полей официал�
 
 ## 9. Целевая структура
 
-`bot/` делится на `maxbot.js`, `client.js`, `registry.js`, `context.js`, `helpers.js`, `errors.js` и `appsscript.json`. Тесты находятся в `test/{contract,registry,helpers,webhook}.test.js`, GAS mocks/VM loader — в `test/support/gas.js`; актуальные примеры — в `examples/{webhook,keyboard,media}.js`. Приватный `package.json` содержит только script `test: "node --test"`, без dependencies.
+`bot/` состоит ровно из `errors.js`, `utils.js`, `helpers.js`, `bot.js` и `appsscript.json`. `bot.js` намеренно остаётся единым файлом клиента, registry и Context: разбиение на дополнительные runtime-модули не даёт отдельной ценности. Тесты находятся в `test/{client,helpers,registry,transport,upload,webhook}.test.js`, GAS mocks/VM loader — в `test/helpers/gas.js`; актуальные примеры — в `examples/{webhook,keyboard,media}.js`. Приватный `package.json` содержит только script `test: "node --test"`, без dependencies.
 
 Manifest оставляет `runtimeVersion: "V8"`, timezone/exception logging и единственный OAuth scope `https://www.googleapis.com/auth/script.external_request`. Drive, Sheets, UI, ScriptApp и email scopes удаляются.
 
 ## 10. Этапы и gates
 
-### Этап 0. Зафиксировать контракт
+### Этап 0. Зафиксировать контракт — выполнен локально
 
 - Создать contract table endpoints: method, path, query, body, ответ, ошибка.
 - Добавить fixtures официальных Update variants и ожидаемый Context.
 - Gate: каждый публичный метод/helper из разделов 3–7 имеет тестовый контракт до замены v1.
 
-### Этап 1. Transport и endpoints
+### Этап 1. Transport и endpoints — выполнен локально
 
 - Реализовать новый base URL, Authorization header, query/body serializer и MaxError.
 - Перенести только endpoints из таблицы; реализовать subscriptions и PATCH `/me/commands`.
 - Gate: mocked `UrlFetchApp` подтверждает URL/options для каждой строки, 0/false сохраняются, token отсутствует в URL, non-2xx и parse/network errors пробрасываются.
 
-### Этап 2. Helpers и upload
+### Этап 2. Helpers и upload — выполнен локально
 
 - Заменить builders чистыми фабриками; добавить clipboard и все восемь типов вложений.
 - Реализовать двухшаговый multipart `uploadMedia` без retry.
 - Gate: exact deep equality JSON для каждого helper; Blob находится в multipart field `data`; ошибки каждого шага видимы вызывающему коду.
 
-### Этап 3. Registry, Context, webhook
+### Этап 3. Registry, Context, webhook — выполнен локально
 
 - Реализовать generic registry и Context поверх `update_type`/variant fields.
 - Реализовать `handleWebhook(e)` с path secret и Script Properties; пример `doPost(e)` оставить однострочным.
 - Gate: все совпадения идут по порядку; string/regexp match корректны; unknown update проходит в `*`; первая ошибка прекращает цепочку; Context и shortcuts используют правильные ids.
 
-### Этап 4. Очистка и документация
+### Этап 4. Очистка и документация — выполнен локально
 
 - Удалить obsolete API, builders, inheritance/mixin examples и ошибочные typedefs `type/payload` для Update.
 - Сделать README единственным руководством, удалить дублирующие устаревшие `src/metods.md` и `src/structure.md`, оставить три проверенных examples; удалить примеры скрытых retry и secrets в исходниках.
 - Gate: поиск не находит `botapi.max.ru`, `access_token=`, старые factories/builders или `update.type`; все документированные примеры проходят syntax check/test loader.
 
-### Этап 5. Реальная GAS проверка и выпуск
+### Этап 5. Реальная GAS проверка и выпуск — ожидает выполнения
 
 - Развернуть отдельный smoke script, задать Script Properties, опубликовать Web App и подписать тестового бота на URL с path secret.
 - Проверить HTTP-успех subscription, доставку `message_created` и `message_callback`, порядок двух handlers, `ctx.reply`, `ctx.answerCallback`, invalid-secret path и видимость ошибок execution log.

@@ -1,128 +1,121 @@
-# MaxBot
+# MaxBot v2
 
-Неофициальная библиотека на нативном JavaScript для вызова MAX Bot API из Google Apps Script.
+Неофициальная webhook-first библиотека для вызова MAX Bot API из Google Apps Script V8. Версия v2 намеренно несовместима с v1: она использует `https://platform-api2.max.ru` и передаёт токен только в заголовке `Authorization`.
 
-> [!WARNING]
-> Текущая реализация v1 несовместима с актуальным MAX API и не рекомендуется для production. Она сохранена для аудита и подготовки миграции. Рабочий публичный API v2 ещё не реализован; актуальный план работ находится в [REFACTORING_PLAN.md](REFACTORING_PLAN.md).
+## Установка
 
-## Статус v1
-
-Аудит исходников выявил несколько блокирующих несовместимостей:
-
-- `bot/bot.js` отправляет запросы на устаревший домен `botapi.max.ru` и добавляет `access_token` в query string. Актуальная документация требует `platform-api2.max.ru` и заголовок `Authorization`.
-- Тип `Update` описан через `update_type` и поля конкретного события, однако `handleUpdate()` читает `update.type` и передаёт обработчикам `update.payload`. Поэтому текущая диспетчеризация не соответствует фактическому webhook payload.
-- Показанные ранее методы `handleWebhook()` и `deleteWebhook()` в библиотеке отсутствуют. В коде есть `handleUpdate()` и `removeWebhook(url)`, но первый ожидает неверную модель события, а работоспособность второго блокируется общей ошибкой транспорта v1.
-- Медиа-builders возвращают плоские поля вроде `photo`, `video` и `file`, а `sendMessage()` передаёт их как верхнеуровневые поля. Актуальный API ожидает массив `attachments`; для медиа используются типы вложений и, как правило, токен после `POST /uploads`. Для изображений актуальный тип — `image`, не `photo`.
-- Часть endpoints удалена или изменилась. Например, `GET /chats` больше не поддерживается, а команды бота редактируются через `PATCH /me/commands`, тогда как v1 вызывает `PATCH /me`.
-- Примеры в `examples/` относятся к старому контракту и не являются подтверждением совместимости с текущим API.
-
-Полный перечень изменений и критерии готовности v2: [REFACTORING_PLAN.md](REFACTORING_PLAN.md). Изменения платформы следует дополнительно сверять с [историей MAX API](https://dev.max.ru/docs-api/changelog-api).
-
-## Установка для аудита и миграции
-
-Установка v1 не делает её совместимой с актуальным MAX API. Используйте один из вариантов ниже только для изучения кода, локальных проверок или участия в миграции.
-
-### Как библиотека Apps Script
-
-В проекте исторически указан следующий ID библиотеки:
+Создайте проект Google Apps Script с V8 runtime, добавьте в него файлы в следующем порядке и используйте [`bot/appsscript.json`](bot/appsscript.json) как manifest:
 
 ```text
-1dUzlK1qVuXOB8OOKgWazEBtCSbFRqIUv9F0-yQXM4K9xk6UlH-Ks2aOU
+bot/errors.js  -> errors.gs
+bot/utils.js   -> utils.gs
+bot/helpers.js -> helpers.gs
+bot/bot.js     -> bot.gs
 ```
 
-<!-- VERIFY: доступность и опубликованные версии ID библиотеки в Google Apps Script -->
+В Script Properties задайте значения:
 
-1. Откройте проект в [Google Apps Script](https://script.google.com/).
-2. Нажмите `+` рядом с разделом «Библиотеки» и вставьте ID.
-3. Выберите доступную версию и задайте идентификатор `MaxBot`.
+- `MAX_BOT_TOKEN` — токен бота;
+- `MAX_WEBHOOK_SECRET` — длинный случайный URL-safe сегмент пути.
 
-ID взят из истории этого репозитория; опубликованная версия и её доступность не подтверждают совместимость с текущим MAX API. Общий порядок подключения описан в [документации Google по библиотекам Apps Script](https://developers.google.com/apps-script/guides/libraries).
+Не храните эти значения в исходниках. Файл `.env.local` предназначен только для локальной работы, игнорируется Git и не читается runtime-кодом GAS. Если вы всё же создаёте его локально, ограничьте доступ: `chmod 600 .env.local`.
 
-### Копированием исходников
-
-Создайте проект Apps Script с V8 runtime и перенесите содержимое файлов:
-
-```text
-bot/utils.js    -> utils.gs
-bot/types.js    -> types.gs
-bot/builders.js -> builders.gs
-bot/errors.js   -> errors.gs
-bot/bot.js      -> bot.gs
-```
-
-Манифест проекта находится в `bot/appsscript.json`. Он включает scope `script.external_request`, необходимый для `UrlFetchApp`, но содержит и дополнительные scopes — перед использованием проверьте, какие из них действительно нужны вашему проекту.
-
-## Конфигурация
-
-### Локальные проверки: `.env.local`
-
-Файл `.env.local` предназначен только для локальных скриптов и ручных проверок вне Apps Script. Репозиторий использует имена:
-
-```dotenv
-MAX_BOT_TOKEN=...
-MAX_CHAT_ID=...
-MAX_GROUP_CHAT_ID=...
-MAX_WEBHOOK_SECRET=...
-```
-
-Файл исключён через `.gitignore`. Google Apps Script не загружает `.env.local`, поэтому эти значения автоматически не попадут в runtime.
-Для локального файла с реальными секретами рекомендуются права только владельцу: `chmod 600 .env.local`.
-
-### Runtime: Script Properties
-
-Для развёрнутого Apps Script храните токен и webhook-секрет в Script Properties, а не в исходном коде:
+Создайте клиента и зарегистрируйте handlers:
 
 ```javascript
-const properties = PropertiesService.getScriptProperties();
-const token = properties.getProperty("MAX_BOT_TOKEN");
-const webhookPathSecret = properties.getProperty("MAX_WEBHOOK_SECRET");
+var bot = MaxBot.create(
+  PropertiesService.getScriptProperties().getProperty("MAX_BOT_TOKEN")
+);
+
+bot.command("start", function (ctx) {
+  ctx.reply("Здравствуйте!");
+});
+
+bot.hears(/помощь/i, function (ctx) {
+  ctx.reply("Команды: /start");
+});
+
+bot.action("confirm", function (ctx) {
+  ctx.answerCallback({ notification: "Подтверждено" });
+});
 ```
 
-Значения можно добавить в настройках проекта Apps Script. Подробности: [Properties Service](https://developers.google.com/apps-script/guides/properties).
+Доступны registry-методы `on`, `command`, `hears` и `action`. Все подходящие обработчики вызываются синхронно в порядке регистрации. В handler передаётся `ctx` с `update`, `updateType`, `message`, `callback`, `user`, `chatId`, `messageId`, `match`, а также shortcuts `reply()` и `answerCallback()`.
 
-## Целевая архитектура v2: webhook-first
+## Webhook
 
-MAX рекомендует webhook для production; Long Polling подходит только для разработки и тестирования. Целевой поток для чистого Google Apps Script:
+Точка входа web app остаётся однострочной:
 
-```text
-MAX -> HTTPS POST -> Apps Script Web App /exec/<секрет>
-    -> doPost(e) проверяет e.pathInfo
-    -> JSON.parse(e.postData.contents)
-    -> диспетчеризация по update.update_type
-    -> вызов MAX API через UrlFetchApp
-       с Authorization и platform-api2.max.ru
+```javascript
+function doPost(e) { return bot.handleWebhook(e); }
 ```
 
-Это описание целевой v2, а не уже существующий API библиотеки. В частности, не вызывайте отсутствующий `handleWebhook()`.
+После публикации web app подпишите бота на URL вида `https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec/<MAX_WEBHOOK_SECRET>`:
 
-### Ограничение заголовка webhook-секрета в Apps Script
+```javascript
+function subscribeWebhook() {
+  var secret = PropertiesService.getScriptProperties()
+    .getProperty("MAX_WEBHOOK_SECRET");
+  var webAppUrl = "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec";
 
-При подписке MAX может отправлять секрет в заголовке `X-Max-Bot-Api-Secret`. Однако документированное событие `doPost(e)` Google Apps Script не предоставляет произвольные request headers, поэтому чистый GAS web app не может проверить этот заголовок. Доступные поля события, включая `pathInfo` и `postData`, перечислены в [документации Google по web apps](https://developers.google.com/apps-script/guides/web).
+  return bot.subscribe(webAppUrl + "/" + secret, {
+    updateTypes: ["message_created", "message_callback"],
+  });
+}
+```
 
-Целевой вариант без внешнего reverse proxy — добавить отдельный случайный секрет в путь webhook URL и сравнивать его с `e.pathInfo` до разбора события. URL в такой схеме имеет вид `https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec/<СЛУЧАЙНЫЙ_СЕКРЕТ>`. Не используйте здесь токен бота; создайте отдельное длинное случайное значение, храните его в Script Properties и меняйте при возможной утечке. Это практический компромисс чистого GAS: официальный `X-Max-Bot-Api-Secret` можно полноценно проверить только перед Apps Script, например на контролируемом HTTPS proxy.
+GAS не предоставляет произвольные request headers в `doPost(e)`, поэтому `handleWebhook` сверяет path secret с `e.pathInfo` до разбора тела. Не передавайте токен бота в URL или query string. При утечке path secret создайте новый, обновите Script Properties и подпишитесь на новый URL.
 
-Параметры подписки и формат webhook-запросов описаны в [POST `/subscriptions`](https://dev.max.ru/docs-api/methods/POST/subscriptions), а актуальные варианты событий — в объекте [Update](https://dev.max.ru/docs-api/objects/Update).
+## Кнопки и вложения
 
-## Быстрый старт
+Helpers возвращают новые обычные объекты и не изменяют входные данные:
 
-Рабочего quick start для текущей v1 нет: первый реальный запрос формируется несовместимым способом. До завершения v2 безопасный порядок такой:
+```javascript
+var keyboard = MaxBot.inlineKeyboard([[
+  MaxBot.button.callback("Подтвердить", "confirm"),
+  MaxBot.button.link("MAX", "https://max.ru"),
+]]);
 
-1. Не подключать v1 к production-боту.
-2. Изучить [план рефакторинга](REFACTORING_PLAN.md).
-3. При локальном аудите использовать отдельного тестового бота и тестовый чат.
-4. Перед каждым интеграционным тестом сверять запрос с [актуальной документацией MAX API](https://dev.max.ru/docs-api).
+bot.sendMessageToChat(chatId, "Выберите действие", {
+  attachments: [keyboard],
+});
+```
 
-## Документация и источники
+Доступны `MaxBot.button.callback`, `link`, `requestContact`, `requestGeoLocation`, `openApp`, `message`, `clipboard` и вложения `MaxBot.attachment.image`, `video`, `audio`, `file`, `sticker`, `contact`, `location`, `share`.
 
-- [Обзор MAX API](https://dev.max.ru/docs-api)
-- [История изменений MAX API](https://dev.max.ru/docs-api/changelog-api)
-- [Webhook: `POST /subscriptions`](https://dev.max.ru/docs-api/methods/POST/subscriptions)
-- [Объект Update](https://dev.max.ru/docs-api/objects/Update)
+Для загрузки медиа передайте GAS Blob в `uploadMedia`, затем добавьте возвращённое вложение в сообщение:
+
+```javascript
+var image = bot.uploadMedia("image", imageBlob);
+bot.sendMessageToChat(chatId, "Изображение", {
+  attachments: [image],
+});
+```
+
+`uploadMedia` принимает только `image`, `video`, `audio` и `file`; повторов запросов библиотека не выполняет.
+
+## Методы, ошибки и ограничения
+
+Клиент предоставляет прямые методы API: работа с профилем и командами, чатами и участниками, subscriptions, диагностическим `getUpdates`, сообщениями, callback-ответами и upload. Полный контракт методов и объектов helpers указан в [REFACTORING_PLAN.md](REFACTORING_PLAN.md).
+
+Ответ HTTP вне диапазона 2xx выбрасывает `MaxBot.MaxError`; в нём доступны `status`, `responseText` и распарсенный `response`. Ошибки сети, JSON и обработчиков не подавляются. Обрабатывайте их на границе вашего приложения, не логируя токены и секреты.
+
+MAX ограничивает отправку до 2 сообщений или callback answers в секунду на target. Библиотека не ставит запросы в очередь и не реализует rate limiting. Практический предел multipart-загрузки через GAS — 50 MB на запрос с учётом multipart overhead.
+
+## Миграция с v1
+
+v1 не получает compatibility shim. Зафиксируйте прежнюю версию библиотеки для существующего проекта, перенесите отдельную копию на `MaxBot.create(token)`, registry и чистые helpers, затем переключите deployment. Старые factory, inheritance/mixin API, mutable builders, `update.type`/`update.payload`, token в query и устаревшие webhook-названия удалены.
+
+## Перед выпуском
+
+Локальные Node tests и syntax/load checks не заменяют проверку в облаке. Для cloud smoke нужны отдельный тестовый GAS-проект, Script Properties с тестовыми token/path secret, опубликованный Web App URL `/exec/<secret>`, тестовый бот и чат. Проверьте успешную subscription, доставку `message_created` и `message_callback`, порядок handlers, `ctx.reply`, `ctx.answerCallback`, ошибку неверного secret и execution log. Только затем публикуйте новую immutable версию GAS-библиотеки.
+
+## Примеры и источники
+
+- [Webhook](examples/webhook.js)
+- [Клавиатура](examples/keyboard.js)
+- [Media upload](examples/media.js)
+- [MAX Bot API](https://dev.max.ru/docs-api)
 - [Google Apps Script Web Apps](https://developers.google.com/apps-script/guides/web)
-- [Google Apps Script Properties Service](https://developers.google.com/apps-script/guides/properties)
 
-## Лицензия
-
-Проект распространяется по лицензии [MIT](src/LICENSE).
-
-Проект не является официальной библиотекой MAX и не связан с командой MAX.
+Проект распространяется по [MIT](src/LICENSE) и не является официальной библиотекой MAX.
