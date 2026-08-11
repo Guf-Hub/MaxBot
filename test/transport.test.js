@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { loadMaxBot } = require("./helpers/gas");
+const { loadMaxBot, loadMaxBotLibrary } = require("./helpers/gas");
 
 function response(status, text) {
   return {
@@ -9,10 +9,10 @@ function response(status, text) {
   };
 }
 
-test("экспортирует v2 API через глобальный namespace MaxBot", () => {
-  const MaxBot = loadMaxBot(() => response(200, "{}"));
+test("GAS-библиотека экспортирует точный API прямо через назначенный identifier", () => {
+  const library = loadMaxBotLibrary(() => response(200, "{}"));
 
-  assert.deepEqual(Object.keys(MaxBot).sort(), [
+  assert.deepEqual(Object.keys(library).sort(), [
     "Bot",
     "MaxError",
     "attachment",
@@ -20,6 +20,8 @@ test("экспортирует v2 API через глобальный namespace 
     "create",
     "inlineKeyboard",
   ]);
+  assert.equal(typeof library.create, "function");
+  assert.equal(typeof library.create("token").sendMessage, "function");
 });
 
 test("отправляет GET на v2 URL с сырым токеном только в Authorization", () => {

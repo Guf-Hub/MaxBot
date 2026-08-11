@@ -31,7 +31,7 @@ const bot = MaxBot.create(token);
 - `MaxBot.attachment` с фабриками вложений;
 - `MaxBot.MaxError` для распознавания ошибок API.
 
-Namespace объявляется как `var MaxBot = ...`, чтобы он действительно экспортировался потребителю GAS-библиотеки. `module.exports`, `require`, Node API и транспиляция в runtime-код не добавляются.
+Runtime объявляет `create`, `Bot`, `inlineKeyboard`, `button`, `attachment` и `MaxError` как enumerable globals. Apps Script выставляет их непосредственно на назначенном потребителем identifier библиотеки, поэтому вызов выглядит как `MaxBot.create(token)`, без вложенного `MaxBot.MaxBot`. `module.exports`, `require`, Node API и транспиляция в runtime-код не добавляются.
 
 ### 3.2. Прямые методы endpoints
 

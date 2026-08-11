@@ -12,7 +12,7 @@ function response(status, text) {
 function runtime() {
   const context = loadMaxBotContext(() => response(200, "{}"));
   const properties = context.PropertiesService.getScriptProperties();
-  return { context, properties, bot: context.MaxBot.create("token") };
+  return { context, properties, bot: context.create("token") };
 }
 
 test("handleWebhook сверяет pathInfo только с фиксированным Script Property до JSON parse", () => {

@@ -1,5 +1,3 @@
-var MaxBot = MaxBot || {};
-
 var MAXBOT_BASE_URL_ = "https://platform-api2.max.ru";
 
 function maxBotReadResponse_(response, method, path) {
@@ -7,7 +5,7 @@ function maxBotReadResponse_(response, method, path) {
   var text = response.getContentText();
 
   if (status < 200 || status >= 300) {
-    throw new MaxBot.MaxError(status, text, method, path);
+    throw new MaxError(status, text, method, path);
   }
 
   return text ? JSON.parse(text) : null;
@@ -361,7 +359,7 @@ class MaxBotClient_ {
       muteHttpExceptions: true,
     }), "post", upload.url);
     var token = type === "video" || type === "audio" ? upload.token : uploaded.token;
-    return MaxBot.attachment[type]({ token: token });
+    return attachment[type]({ token: token });
   }
 
   /** Returns a fresh inline keyboard builder. @return {MaxBotKeyboardBuilder_} */
@@ -445,12 +443,12 @@ class MaxBotClient_ {
   }
 }
 
-MaxBot.Bot = MaxBotClient_;
+var Bot = MaxBotClient_;
 
 /** Creates a MAX bot client. @param {string} token @return {MaxBotClient_} */
-MaxBot.create = function (token) {
+function create(token) {
   if (typeof token !== "string" || token.trim() === "") {
     throw new Error("MAX bot token must be a non-empty string");
   }
-  return new MaxBot.Bot(token);
-};
+  return new Bot(token);
+}

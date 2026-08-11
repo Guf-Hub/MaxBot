@@ -1,14 +1,12 @@
-var MaxBot = MaxBot || {};
-
 /** Creates an inline keyboard attachment. @param {Array<Array<Object>>} rows @return {Object} */
-MaxBot.inlineKeyboard = function (rows) {
+function inlineKeyboard(rows) {
   return maxBotCopyDefined_({
     type: "inline_keyboard",
     payload: { buttons: rows },
   });
-};
+}
 
-MaxBot.button = {
+var button = {
   /** Creates a callback button. @param {string} text @param {*} payload @return {Object} */
   callback: function (text, payload) {
     return maxBotCopyDefined_({ type: "callback", text: text, payload: payload });
@@ -44,7 +42,7 @@ MaxBot.button = {
   },
 };
 
-MaxBot.attachment = {
+var attachment = {
   /** Creates an image attachment. @param {Object} payload @return {Object} */
   image: function (payload) {
     return maxBotCopyDefined_({ type: "image", payload: payload });
@@ -87,37 +85,37 @@ class MaxBotKeyboardBuilder_ {
 
   /** Adds a callback button to the current row. @param {string} text @param {*} payload @return {MaxBotKeyboardBuilder_} */
   callback(text, payload) {
-    return this.add_(MaxBot.button.callback(text, payload));
+    return this.add_(button.callback(text, payload));
   }
 
   /** Adds a link button to the current row. @param {string} text @param {string} url @return {MaxBotKeyboardBuilder_} */
   link(text, url) {
-    return this.add_(MaxBot.button.link(text, url));
+    return this.add_(button.link(text, url));
   }
 
   /** Adds a contact-request button. @param {string} text @return {MaxBotKeyboardBuilder_} */
   requestContact(text) {
-    return this.add_(MaxBot.button.requestContact(text));
+    return this.add_(button.requestContact(text));
   }
 
   /** Adds a location-request button. @param {string} text @param {boolean=} quick @return {MaxBotKeyboardBuilder_} */
   requestGeoLocation(text, quick) {
-    return this.add_(MaxBot.button.requestGeoLocation(text, quick));
+    return this.add_(button.requestGeoLocation(text, quick));
   }
 
   /** Adds a mini-app button. @param {string} text @param {string=} webApp @param {number=} contactId @return {MaxBotKeyboardBuilder_} */
   openApp(text, webApp, contactId) {
-    return this.add_(MaxBot.button.openApp(text, webApp, contactId));
+    return this.add_(button.openApp(text, webApp, contactId));
   }
 
   /** Adds a message button. @param {string} text @return {MaxBotKeyboardBuilder_} */
   message(text) {
-    return this.add_(MaxBot.button.message(text));
+    return this.add_(button.message(text));
   }
 
   /** Adds a clipboard button. @param {string} text @param {*} payload @return {MaxBotKeyboardBuilder_} */
   clipboard(text, payload) {
-    return this.add_(MaxBot.button.clipboard(text, payload));
+    return this.add_(button.clipboard(text, payload));
   }
 
   /** Starts a new keyboard row. @return {MaxBotKeyboardBuilder_} */
@@ -128,7 +126,7 @@ class MaxBotKeyboardBuilder_ {
 
   /** Returns a ready inline_keyboard attachment. @return {Object} */
   build() {
-    return MaxBot.inlineKeyboard(this.rows_.filter(function (row) { return row.length; }));
+    return inlineKeyboard(this.rows_.filter(function (row) { return row.length; }));
   }
 
   add_(button) {
@@ -188,18 +186,18 @@ class MaxBotMediaBuilder_ {
   build() {
     if (!this.source_) throw new Error("Media source is required");
 
-    var attachment;
+    var mediaAttachment;
     if (this.source_.kind === "token") {
-      attachment = MaxBot.attachment[this.type_]({ token: this.source_.value });
+      mediaAttachment = attachment[this.type_]({ token: this.source_.value });
     } else if (this.source_.kind === "blob") {
-      attachment = this.client_.uploadMedia(this.type_, this.source_.value);
+      mediaAttachment = this.client_.uploadMedia(this.type_, this.source_.value);
     } else if (this.type_ === "image") {
-      attachment = MaxBot.attachment.image({ url: this.source_.value });
+      mediaAttachment = attachment.image({ url: this.source_.value });
     } else {
-      attachment = this.client_.uploadMedia(this.type_, maxBotDownloadBlob_(this.source_.value));
+      mediaAttachment = this.client_.uploadMedia(this.type_, maxBotDownloadBlob_(this.source_.value));
     }
 
-    var attachments = [attachment];
+    var attachments = [mediaAttachment];
     if (this.keyboard_ !== undefined) attachments.push(maxBotCopyDefined_(this.keyboard_));
     return maxBotCopyDefined_({
       text: this.caption_,

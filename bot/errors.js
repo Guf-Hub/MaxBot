@@ -1,6 +1,4 @@
-var MaxBot = MaxBot || {};
-
-MaxBot.MaxError = class MaxError extends Error {
+var MaxError = class MaxError extends Error {
   constructor(status, responseText, method, path) {
     let response;
     var parsedSuccessfully = true;
