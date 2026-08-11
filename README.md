@@ -104,7 +104,7 @@ MAX ограничивает отправку до 2 сообщений или c
 
 ## Миграция с v1
 
-v1 не получает compatibility shim. Зафиксируйте прежнюю версию библиотеки для существующего проекта, перенесите отдельную копию на `MaxBot.create(token)`, registry и чистые helpers, затем переключите deployment. Старые factory, inheritance/mixin API, mutable builders, `update.type`/`update.payload`, token в query и устаревшие webhook-названия удалены.
+v1 не получает compatibility shim. Зафиксируйте прежнюю версию библиотеки для существующего проекта, перенесите отдельную копию на `MaxBot.create(token)`, registry и чистые helpers, затем переключите deployment. Устаревшие конструкторные и наследуемые API, изменяемые средства сборки объектов, прежняя пара полей update, token в query и устаревшие webhook-названия удалены.
 
 ## Перед выпуском
 
