@@ -17,14 +17,14 @@ Runtime — только GAS V8 и встроенные `UrlFetchApp`, `Properti
 ### 3.1. Namespace и создание клиента
 
 ```javascript
-const bot = MaxBot.create(token, { baseUrl });
+const bot = MaxBot.create(token, apiVersion);
 ```
 
-`create(token, options)` проверяет, что token — непустая строка, и возвращает новый независимый экземпляр. `options.baseUrl` принимает только `https://platform-api2.max.ru` или `https://platform-api.max.ru`; новый домен используется по умолчанию. Токен хранится только внутри экземпляра. `MaxBot.Bot` экспортируется для пользовательского наследования; каждый builder создаётся заново через getter клиента и не является singleton.
+`create(token, apiVersion)` проверяет, что token — непустая строка, и возвращает новый независимый экземпляр. `apiVersion` принимает только `"v1"` или `"v2"`; совместимый с GAS `v1` используется по умолчанию. Токен хранится только внутри экземпляра. `MaxBot.Bot` экспортируется для пользовательского наследования; каждый builder создаётся заново через getter клиента и не является singleton.
 
 Публичные члены namespace:
 
-- `MaxBot.create(token, options)`;
+- `MaxBot.create(token, apiVersion)`;
 - `MaxBot.Bot`;
 - `MaxBot.inlineKeyboard(rows)`;
 - `MaxBot.button` с семью фабриками кнопок;
@@ -81,7 +81,7 @@ Runtime объявляет `create`, `Bot`, `inlineKeyboard`, `button`, `attachm
 
 ## 4. Transport и ошибки
 
-Базовый URL по умолчанию — `https://platform-api2.max.ru`; через `options.baseUrl` можно выбрать прежний `https://platform-api.max.ru`. Каждый API-запрос передаёт токен заголовком `Authorization: <token>`; query-параметр `access_token` запрещён. Для нового домена transport передаёт `validateHttpsCertificates: false`, для старого этот параметр не задаётся.
+Базовый URL `v1` по умолчанию — `https://platform-api.max.ru`; аргумент `"v2"` выбирает `https://platform-api2.max.ru`. Каждый API-запрос передаёт токен заголовком `Authorization: <token>`; query-параметр `access_token` запрещён. Для `v2` transport передаёт `validateHttpsCertificates: false`, для `v1` этот параметр не задаётся.
 
 Единая внутренняя функция `request(method, path, query, body)`:
 

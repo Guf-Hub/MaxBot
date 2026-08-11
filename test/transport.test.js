@@ -24,7 +24,7 @@ test("GAS-библиотека экспортирует точный API пря�
   assert.equal(typeof library.create("token").sendMessage, "function");
 });
 
-test("отправляет GET на v2 URL с сырым токеном только в Authorization", () => {
+test("по умолчанию использует старый URL с обычной проверкой HTTPS", () => {
   const calls = [];
   const MaxBot = loadMaxBot((url, options) => {
     calls.push({ url, options: JSON.parse(JSON.stringify(options)) });
@@ -35,36 +35,36 @@ test("отправляет GET на v2 URL с сырым токеном толь
 
   assert.deepEqual(result, { ok: true });
   assert.deepEqual(calls, [{
-    url: "https://platform-api2.max.ru/updates?marker=0&timeout=0",
+    url: "https://platform-api.max.ru/updates?marker=0&timeout=0",
     options: {
       method: "get",
       headers: { Authorization: "raw token" },
       muteHttpExceptions: true,
-      validateHttpsCertificates: false,
     },
   }]);
 });
 
-test("старый официальный baseUrl использует обычную проверку HTTPS-сертификата", () => {
+test("явная версия v2 использует api2 и отключает проверку HTTPS-сертификата", () => {
   const calls = [];
   const MaxBot = loadMaxBot((url, options) => {
     calls.push({ url, options: JSON.parse(JSON.stringify(options)) });
     return response(200, '{"ok":true}');
   });
 
-  MaxBot.create("token", { baseUrl: "https://platform-api.max.ru" }).getMe();
+  MaxBot.create("token", "v2").getMe();
 
   assert.deepEqual(calls, [{
-    url: "https://platform-api.max.ru/me",
+    url: "https://platform-api2.max.ru/me",
     options: {
       method: "get",
       headers: { Authorization: "token" },
       muteHttpExceptions: true,
+      validateHttpsCertificates: false,
     },
   }]);
   assert.throws(
-    () => MaxBot.create("token", { baseUrl: "https://example.com" }),
-    /baseUrl|official/i
+    () => MaxBot.create("token", "v3"),
+    /api|version|v1|v2/i
   );
 });
 
@@ -83,7 +83,6 @@ test("передаёт JSON payload только когда body существ�
     headers: { Authorization: "token", "Content-Type": "application/json" },
     payload: '{"commands":[]}',
     muteHttpExceptions: true,
-    validateHttpsCertificates: false,
   });
 });
 
@@ -148,7 +147,7 @@ test("query сериализует null и остальные определён
 
   assert.equal(
     calls[0],
-    "https://platform-api2.max.ru/updates?marker=null&timeout=0&limit=false&types="
+    "https://platform-api.max.ru/updates?marker=null&timeout=0&limit=false&types="
   );
 });
 

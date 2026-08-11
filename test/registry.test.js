@@ -147,22 +147,20 @@ test("Context имеет точный surface, приоритеты полей �
   assert.deepEqual(ctx.answerCallback({ notification: "done" }), { ok: true });
   assert.deepEqual(plain(requests), [
     {
-      url: "https://platform-api2.max.ru/messages?chat_id=0",
+      url: "https://platform-api.max.ru/messages?chat_id=0",
       options: {
         method: "post",
         headers: { Authorization: "token", "Content-Type": "application/json" },
         muteHttpExceptions: true,
-        validateHttpsCertificates: false,
         payload: '{"text":"hello","notify":false}',
       },
     },
     {
-      url: "https://platform-api2.max.ru/answers?callback_id=cb%2F1",
+      url: "https://platform-api.max.ru/answers?callback_id=cb%2F1",
       options: {
         method: "post",
         headers: { Authorization: "token", "Content-Type": "application/json" },
         muteHttpExceptions: true,
-        validateHttpsCertificates: false,
         payload: '{"notification":"done"}',
       },
     },

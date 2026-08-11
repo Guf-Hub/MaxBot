@@ -58,7 +58,6 @@ test("каждый endpoint формирует официальный HTTP-ко�
         method,
         headers: { Authorization: "token" },
         muteHttpExceptions: true,
-        validateHttpsCertificates: false,
       };
       if (body !== undefined) {
         expectedOptions.headers["Content-Type"] = "application/json";
@@ -67,7 +66,7 @@ test("каждый endpoint формирует официальный HTTP-ко�
 
       assert.deepEqual(result, { ok: true });
       assert.deepEqual(plain(calls), plain([{
-        url: "https://platform-api2.max.ru" + path + (query ? "?" + query : ""),
+        url: "https://platform-api.max.ru" + path + (query ? "?" + query : ""),
         options: expectedOptions,
       }]));
     });
@@ -109,22 +108,20 @@ test("sendMessage принимает один объект, один адрес�
 
   assert.deepEqual(plain(calls), [
     {
-      url: "https://platform-api2.max.ru/messages?chat_id=0&disable_link_preview=false",
+      url: "https://platform-api.max.ru/messages?chat_id=0&disable_link_preview=false",
       options: {
         method: "post",
         headers: { Authorization: "token", "Content-Type": "application/json" },
         muteHttpExceptions: true,
-        validateHttpsCertificates: false,
         payload: JSON.stringify({ text: "hello", attachments: [keyboard], notify: false }),
       },
     },
     {
-      url: "https://platform-api2.max.ru/messages?user_id=7",
+      url: "https://platform-api.max.ru/messages?user_id=7",
       options: {
         method: "post",
         headers: { Authorization: "token", "Content-Type": "application/json" },
         muteHttpExceptions: true,
-        validateHttpsCertificates: false,
         payload: JSON.stringify({ text: "private", link: null }),
       },
     },

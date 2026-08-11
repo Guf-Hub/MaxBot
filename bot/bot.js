@@ -1,5 +1,5 @@
-var MAXBOT_BASE_URL_ = "https://platform-api2.max.ru";
-var MAXBOT_LEGACY_BASE_URL_ = "https://platform-api.max.ru";
+var MAXBOT_BASE_URL_ = "https://platform-api.max.ru";
+var MAXBOT_API2_BASE_URL_ = "https://platform-api2.max.ru";
 
 function maxBotReadResponse_(response, method, path) {
   var status = response.getResponseCode();
@@ -19,7 +19,7 @@ function maxBotRequest_(client, method, path, query, body) {
     headers: { Authorization: client.token_ },
     muteHttpExceptions: true,
   };
-  if (client.baseUrl_ === MAXBOT_BASE_URL_) options.validateHttpsCertificates = false;
+  if (client.baseUrl_ === MAXBOT_API2_BASE_URL_) options.validateHttpsCertificates = false;
 
   if (body !== null && body !== undefined) {
     options.headers["Content-Type"] = "application/json";
@@ -142,12 +142,12 @@ class MaxBotContext_ {
 }
 
 class MaxBotClient_ {
-  constructor(token, options) {
+  constructor(token, apiVersion) {
     this.token_ = token;
-    this.baseUrl_ = options && options.baseUrl || MAXBOT_BASE_URL_;
-    if ([MAXBOT_BASE_URL_, MAXBOT_LEGACY_BASE_URL_].indexOf(this.baseUrl_) === -1) {
-      throw new Error("baseUrl must be an official MAX API URL");
+    if (apiVersion !== undefined && ["v1", "v2"].indexOf(apiVersion) === -1) {
+      throw new Error("MAX API version must be v1 or v2");
     }
+    this.baseUrl_ = apiVersion === "v2" ? MAXBOT_API2_BASE_URL_ : MAXBOT_BASE_URL_;
     this.registry_ = [];
   }
 
@@ -451,10 +451,10 @@ class MaxBotClient_ {
 
 var Bot = MaxBotClient_;
 
-/** Creates a MAX bot client. @param {string} token @param {{baseUrl: string}=} options API options. @return {MaxBotClient_} */
-function create(token, options) {
+/** Creates a MAX bot client. @param {string} token @param {string=} apiVersion v1 or v2. @return {MaxBotClient_} */
+function create(token, apiVersion) {
   if (typeof token !== "string" || token.trim() === "") {
     throw new Error("MAX bot token must be a non-empty string");
   }
-  return new Bot(token, options);
+  return new Bot(token, apiVersion);
 }

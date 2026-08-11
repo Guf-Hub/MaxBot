@@ -34,12 +34,11 @@ for (const type of ["image", "file", "video", "audio"]) {
       payload: { token: type === "video" || type === "audio" ? firstToken : uploadedToken },
     });
     assert.equal(calls.length, 2);
-    assert.equal(calls[0].url, "https://platform-api2.max.ru/uploads?type=" + type);
+    assert.equal(calls[0].url, "https://platform-api.max.ru/uploads?type=" + type);
     assert.deepEqual(JSON.parse(JSON.stringify(calls[0].options)), {
       method: "post",
       headers: { Authorization: "token" },
       muteHttpExceptions: true,
-      validateHttpsCertificates: false,
     });
     assert.equal(calls[1].url, "https://upload.test/raw?key=1");
     assert.equal(calls[1].options.method, "post");
