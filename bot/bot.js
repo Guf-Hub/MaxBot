@@ -1,4 +1,5 @@
 var MAXBOT_BASE_URL_ = "https://platform-api2.max.ru";
+var MAXBOT_LEGACY_BASE_URL_ = "https://platform-api.max.ru";
 
 function maxBotReadResponse_(response, method, path) {
   var status = response.getResponseCode();
@@ -17,8 +18,8 @@ function maxBotRequest_(client, method, path, query, body) {
     method: method.toLowerCase(),
     headers: { Authorization: client.token_ },
     muteHttpExceptions: true,
-    validateHttpsCertificates: false,
   };
+  if (client.baseUrl_ === MAXBOT_BASE_URL_) options.validateHttpsCertificates = false;
 
   if (body !== null && body !== undefined) {
     options.headers["Content-Type"] = "application/json";
@@ -26,7 +27,7 @@ function maxBotRequest_(client, method, path, query, body) {
   }
 
   return maxBotReadResponse_(UrlFetchApp.fetch(
-    MAXBOT_BASE_URL_ + path + (queryString ? "?" + queryString : ""),
+    client.baseUrl_ + path + (queryString ? "?" + queryString : ""),
     options
   ), method, path);
 }
@@ -141,8 +142,12 @@ class MaxBotContext_ {
 }
 
 class MaxBotClient_ {
-  constructor(token) {
+  constructor(token, options) {
     this.token_ = token;
+    this.baseUrl_ = options && options.baseUrl || MAXBOT_BASE_URL_;
+    if ([MAXBOT_BASE_URL_, MAXBOT_LEGACY_BASE_URL_].indexOf(this.baseUrl_) === -1) {
+      throw new Error("baseUrl must be an official MAX API URL");
+    }
     this.registry_ = [];
   }
 
@@ -446,10 +451,10 @@ class MaxBotClient_ {
 
 var Bot = MaxBotClient_;
 
-/** Creates a MAX bot client. @param {string} token @return {MaxBotClient_} */
-function create(token) {
+/** Creates a MAX bot client. @param {string} token @param {{baseUrl: string}=} options API options. @return {MaxBotClient_} */
+function create(token, options) {
   if (typeof token !== "string" || token.trim() === "") {
     throw new Error("MAX bot token must be a non-empty string");
   }
-  return new Bot(token);
+  return new Bot(token, options);
 }

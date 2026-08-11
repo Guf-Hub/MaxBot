@@ -50,6 +50,16 @@ function setupBot() {
 }
 ```
 
+По умолчанию используется `https://platform-api2.max.ru`. Чтобы использовать старый API-адрес с обычной проверкой HTTPS-сертификата:
+
+```javascript
+var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), {
+  baseUrl: "https://platform-api.max.ru",
+});
+```
+
+Допускаются только эти два официальных адреса MAX API.
+
 Webhook URL содержит секрет, потому что Google Apps Script не передаёт произвольные входящие HTTP-заголовки в `doPost(e)`. Библиотека проверяет `e.pathInfo` до обработки тела запроса.
 
 Обработчики `on`, `command`, `hears` и `action` выполняются синхронно в порядке регистрации. В `ctx` доступны `update`, `updateType`, `message`, `callback`, `user`, `chatId`, `messageId`, `match`, `reply()` и `answerCallback()`.

@@ -17,14 +17,14 @@ Runtime — только GAS V8 и встроенные `UrlFetchApp`, `Properti
 ### 3.1. Namespace и создание клиента
 
 ```javascript
-const bot = MaxBot.create(token);
+const bot = MaxBot.create(token, { baseUrl });
 ```
 
-`create(token)` проверяет, что token — непустая строка, и возвращает новый независимый экземпляр. Токен хранится только внутри экземпляра. `MaxBot.Bot` экспортируется для пользовательского наследования; каждый builder создаётся заново через getter клиента и не является singleton.
+`create(token, options)` проверяет, что token — непустая строка, и возвращает новый независимый экземпляр. `options.baseUrl` принимает только `https://platform-api2.max.ru` или `https://platform-api.max.ru`; новый домен используется по умолчанию. Токен хранится только внутри экземпляра. `MaxBot.Bot` экспортируется для пользовательского наследования; каждый builder создаётся заново через getter клиента и не является singleton.
 
 Публичные члены namespace:
 
-- `MaxBot.create(token)`;
+- `MaxBot.create(token, options)`;
 - `MaxBot.Bot`;
 - `MaxBot.inlineKeyboard(rows)`;
 - `MaxBot.button` с семью фабриками кнопок;
@@ -81,7 +81,7 @@ Runtime объявляет `create`, `Bot`, `inlineKeyboard`, `button`, `attachm
 
 ## 4. Transport и ошибки
 
-Базовый URL — только `https://platform-api2.max.ru`. Каждый API-запрос передаёт токен заголовком `Authorization: <token>`; query-параметр `access_token` запрещён.
+Базовый URL по умолчанию — `https://platform-api2.max.ru`; через `options.baseUrl` можно выбрать прежний `https://platform-api.max.ru`. Каждый API-запрос передаёт токен заголовком `Authorization: <token>`; query-параметр `access_token` запрещён. Для нового домена transport передаёт `validateHttpsCertificates: false`, для старого этот параметр не задаётся.
 
 Единая внутренняя функция `request(method, path, query, body)`:
 

@@ -45,6 +45,29 @@ test("отправляет GET на v2 URL с сырым токеном толь
   }]);
 });
 
+test("старый официальный baseUrl использует обычную проверку HTTPS-сертификата", () => {
+  const calls = [];
+  const MaxBot = loadMaxBot((url, options) => {
+    calls.push({ url, options: JSON.parse(JSON.stringify(options)) });
+    return response(200, '{"ok":true}');
+  });
+
+  MaxBot.create("token", { baseUrl: "https://platform-api.max.ru" }).getMe();
+
+  assert.deepEqual(calls, [{
+    url: "https://platform-api.max.ru/me",
+    options: {
+      method: "get",
+      headers: { Authorization: "token" },
+      muteHttpExceptions: true,
+    },
+  }]);
+  assert.throws(
+    () => MaxBot.create("token", { baseUrl: "https://example.com" }),
+    /baseUrl|official/i
+  );
+});
+
 test("передаёт JSON payload только когда body существует", () => {
   const calls = [];
   const MaxBot = loadMaxBot((url, options) => {
