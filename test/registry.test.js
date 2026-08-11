@@ -198,6 +198,26 @@ test("Context вычисляет fallback-поля и запрещает shortcu
   assert.throws(() => emptyCtx.answerCallback({}), /callback/i);
 });
 
+test("Context пропускает null chat_id сообщения и использует callback message fallback", () => {
+  const MaxBot = loadMaxBot(() => response(200, "{}"));
+  const bot = MaxBot.create("token");
+  const ctx = bot.handleUpdate({
+    update_type: "message_callback",
+    message: {
+      recipient: { chat_id: null },
+      body: { mid: "m-null" },
+    },
+    callback: {
+      callback_id: "cb-null",
+      payload: "fallback",
+      message: { recipient: { chat_id: 89 } },
+    },
+  });
+
+  assert.equal(ctx.chatId, 89);
+  assert.deepEqual(ctx.reply("fallback reply"), {});
+});
+
 test("handleUpdate принимает только plain object со строковым update_type, включая неизвестный", () => {
   const MaxBot = loadMaxBot(() => response(200, "{}"));
   const bot = MaxBot.create("token");
@@ -213,12 +233,15 @@ test("handleUpdate принимает только plain object со строк�
   assert.deepEqual(seen, ["future_update"]);
   const inheritedUpdate = Object.create({});
   inheritedUpdate.update_type = "custom";
+  const nullPrototypeAncestorUpdate = Object.create(Object.create(null));
+  nullPrototypeAncestorUpdate.update_type = "custom";
   for (const invalid of [
     null,
     [],
     new Date(),
     new CustomUpdate(),
     inheritedUpdate,
+    nullPrototypeAncestorUpdate,
     {},
     { update_type: 1 },
   ]) {

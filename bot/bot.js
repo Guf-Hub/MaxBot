@@ -55,7 +55,10 @@ function maxBotIsPlainObject_(value) {
 
   var prototype = Object.getPrototypeOf(value);
   if (prototype === null) return true;
-  return Object.getPrototypeOf(prototype) === null;
+  var constructor = Object.prototype.hasOwnProperty.call(prototype, "constructor") &&
+    prototype.constructor;
+  return typeof constructor === "function" && constructor.prototype === prototype &&
+    Function.prototype.toString.call(constructor) === Function.prototype.toString.call(Object);
 }
 
 function maxBotIsRegExp_(value) {
@@ -81,11 +84,13 @@ function maxBotEscapeRegExp_(value) {
 
 function maxBotChatId_(update, message, callback) {
   if (update.chat_id !== undefined && update.chat_id !== null) return update.chat_id;
-  if (message && message.recipient && message.recipient.chat_id !== undefined) {
+  if (message && message.recipient && message.recipient.chat_id !== undefined &&
+      message.recipient.chat_id !== null) {
     return message.recipient.chat_id;
   }
   if (callback && callback.message && callback.message.recipient &&
-      callback.message.recipient.chat_id !== undefined) {
+      callback.message.recipient.chat_id !== undefined &&
+      callback.message.recipient.chat_id !== null) {
     return callback.message.recipient.chat_id;
   }
   return null;
