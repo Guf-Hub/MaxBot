@@ -40,8 +40,14 @@ function maxBotMessageBody_(text, options) {
   var body = { text: text };
   if (!options) return body;
 
+  if (options.keyboard !== undefined) {
+    body.attachments = (options.attachments ? maxBotCopyDefined_(options.attachments) : [])
+      .concat([maxBotCopyDefined_(options.keyboard)]);
+  }
   Object.keys(options).forEach(function (key) {
-    if (key !== "disableLinkPreview" && options[key] !== undefined) {
+    if (key !== "disableLinkPreview" && key !== "keyboard" &&
+        !(key === "attachments" && options.keyboard !== undefined) &&
+        options[key] !== undefined) {
       body[key] = maxBotCopyDefined_(options[key]);
     }
   });
@@ -113,13 +119,19 @@ class MaxBotContext_ {
     maxBotContextClients_.set(this, client);
   }
 
+  /** Sends a message to the current chat. @param {string} text @param {Object=} extra @return {*} */
   reply(text, extra) {
     if (this.chatId === null || this.chatId === undefined) {
       throw new Error("Cannot reply without a chat id");
     }
-    return maxBotContextClients_.get(this).sendMessageToChat(this.chatId, text, extra);
+    return maxBotContextClients_.get(this).sendMessage({
+      chatId: this.chatId,
+      text: text,
+      options: extra,
+    });
   }
 
+  /** Answers the current callback. @param {Object} answer @return {*} */
   answerCallback(answer) {
     if (!this.callback || this.callback.callback_id === undefined ||
         this.callback.callback_id === null) {
@@ -135,11 +147,13 @@ class MaxBotClient_ {
     this.registry_ = [];
   }
 
+  /** Registers an update-type handler. @param {string} updateType @param {Function} handler @return {MaxBotClient_} */
   on(updateType, handler) {
     this.registry_.push({ kind: "on", pattern: updateType, handler: handler });
     return this;
   }
 
+  /** Registers a slash-command handler. @param {string} name @param {Function} handler @return {MaxBotClient_} */
   command(name, handler) {
     this.registry_.push({
       kind: "command",
@@ -149,16 +163,19 @@ class MaxBotClient_ {
     return this;
   }
 
+  /** Registers a message-text handler. @param {string|RegExp} stringOrRegExp @param {Function} handler @return {MaxBotClient_} */
   hears(stringOrRegExp, handler) {
     this.registry_.push({ kind: "hears", pattern: stringOrRegExp, handler: handler });
     return this;
   }
 
+  /** Registers a callback-payload handler. @param {string|RegExp} stringOrRegExp @param {Function} handler @return {MaxBotClient_} */
   action(stringOrRegExp, handler) {
     this.registry_.push({ kind: "action", pattern: stringOrRegExp, handler: handler });
     return this;
   }
 
+  /** Dispatches one parsed MAX update. @param {Object} update @return {MaxBotContext_} */
   handleUpdate(update) {
     if (!maxBotIsPlainObject_(update) || typeof update.update_type !== "string") {
       throw new Error("Update must be a plain object with a string update_type");
@@ -191,6 +208,7 @@ class MaxBotClient_ {
     return context;
   }
 
+  /** Validates and dispatches a Google Apps Script doPost event. @param {Object} e @return {GoogleAppsScript.HTML.HtmlOutput} */
   handleWebhook(e) {
     var expectedSecret = PropertiesService.getScriptProperties()
       .getProperty("MAX_WEBHOOK_SECRET");
@@ -206,85 +224,105 @@ class MaxBotClient_ {
     return HtmlService.createHtmlOutput("OK");
   }
 
+  /** Returns the current bot profile. @return {Object} */
   getMe() {
     return maxBotRequest_(this, "get", "/me");
   }
 
+  /** Returns the current bot command list. @return {Array<Object>} */
   getMyCommands() {
     return this.getMe().commands || [];
   }
 
+  /** Replaces the bot command list. @param {Array<Object>} commands @return {Object} */
   setMyCommands(commands) {
     return maxBotRequest_(this, "patch", "/me/commands", null, { commands: commands });
   }
 
+  /** Removes all bot commands. @return {Object} */
   deleteMyCommands() {
     return maxBotRequest_(this, "patch", "/me/commands", null, { commands: [] });
   }
 
+  /** Returns a chat by id. @param {number|string} chatId @return {Object} */
   getChat(chatId) {
     return maxBotRequest_(this, "get", "/chats/" + maxBotPath_(chatId));
   }
 
+  /** Updates a chat. @param {number|string} chatId @param {Object} patch @return {Object} */
   updateChat(chatId, patch) {
     return maxBotRequest_(this, "patch", "/chats/" + maxBotPath_(chatId), null, patch);
   }
 
+  /** Sends a chat action. @param {number|string} chatId @param {string} action @return {Object} */
   sendChatAction(chatId, action) {
     return maxBotRequest_(this, "post", "/chats/" + maxBotPath_(chatId) + "/actions", null, { action: action });
   }
 
+  /** Returns the pinned chat message. @param {number|string} chatId @return {Object} */
   getPinnedMessage(chatId) {
     return maxBotRequest_(this, "get", "/chats/" + maxBotPath_(chatId) + "/pin");
   }
 
+  /** Pins a chat message. @param {number|string} chatId @param {string} messageId @param {boolean=} notify @return {Object} */
   pinMessage(chatId, messageId, notify) {
     return maxBotRequest_(this, "put", "/chats/" + maxBotPath_(chatId) + "/pin", null,
       maxBotCopyDefined_({ message_id: messageId, notify: notify }));
   }
 
+  /** Unpins the current chat message. @param {number|string} chatId @return {Object} */
   unpinMessage(chatId) {
     return maxBotRequest_(this, "delete", "/chats/" + maxBotPath_(chatId) + "/pin");
   }
 
+  /** Returns the bot membership in a chat. @param {number|string} chatId @return {Object} */
   getMyChatMember(chatId) {
     return maxBotRequest_(this, "get", "/chats/" + maxBotPath_(chatId) + "/members/me");
   }
 
+  /** Makes the bot leave a chat. @param {number|string} chatId @return {Object} */
   leaveChat(chatId) {
     return maxBotRequest_(this, "delete", "/chats/" + maxBotPath_(chatId) + "/members/me");
   }
 
+  /** Returns chat administrators. @param {number|string} chatId @return {Array<Object>} */
   getChatAdmins(chatId) {
     return maxBotRequest_(this, "get", "/chats/" + maxBotPath_(chatId) + "/members/admins");
   }
 
+  /** Replaces chat administrators. @param {number|string} chatId @param {Array<Object>} admins @return {Object} */
   setChatAdmins(chatId, admins) {
     return maxBotRequest_(this, "post", "/chats/" + maxBotPath_(chatId) + "/members/admins", null, { admins: admins });
   }
 
+  /** Removes one chat administrator. @param {number|string} chatId @param {number|string} userId @return {Object} */
   deleteChatAdmin(chatId, userId) {
     return maxBotRequest_(this, "delete", "/chats/" + maxBotPath_(chatId) + "/members/admins/" + maxBotPath_(userId));
   }
 
+  /** Returns chat members. @param {number|string} chatId @param {Object=} options @return {Object} */
   getChatMembers(chatId, options) {
     return maxBotRequest_(this, "get", "/chats/" + maxBotPath_(chatId) + "/members",
       maxBotMapOptions_(options, { userIds: "user_ids", marker: "marker", count: "count" }));
   }
 
+  /** Adds users to a chat. @param {number|string} chatId @param {Array<number|string>} userIds @return {Object} */
   addChatMembers(chatId, userIds) {
     return maxBotRequest_(this, "post", "/chats/" + maxBotPath_(chatId) + "/members", null, { user_ids: userIds });
   }
 
+  /** Removes a user from a chat. @param {number|string} chatId @param {number|string} userId @param {boolean=} block @return {Object} */
   removeChatMember(chatId, userId, block) {
     return maxBotRequest_(this, "delete", "/chats/" + maxBotPath_(chatId) + "/members",
       maxBotCopyDefined_({ user_id: userId, block: block }));
   }
 
+  /** Returns webhook subscriptions. @return {Array<Object>} */
   getSubscriptions() {
     return maxBotRequest_(this, "get", "/subscriptions");
   }
 
+  /** Creates a webhook subscription. @param {string} url @param {Object=} options @return {Object} */
   subscribe(url, options) {
     var body = { url: url };
     var mapped = maxBotMapOptions_(options, { updateTypes: "update_types", secret: "secret" });
@@ -294,19 +332,23 @@ class MaxBotClient_ {
     return maxBotRequest_(this, "post", "/subscriptions", null, body);
   }
 
+  /** Removes a webhook subscription. @param {string} url @return {Object} */
   unsubscribe(url) {
     return maxBotRequest_(this, "delete", "/subscriptions", { url: url });
   }
 
+  /** Polls updates for diagnostics. @param {Object=} options @return {Object} */
   getUpdates(options) {
     return maxBotRequest_(this, "get", "/updates",
       maxBotMapOptions_(options, { limit: "limit", timeout: "timeout", marker: "marker", types: "types" }));
   }
 
+  /** Requests a media upload URL. @param {string} type @return {Object} */
   getUploadUrl(type) {
     return maxBotRequest_(this, "post", "/uploads", { type: type });
   }
 
+  /** Uploads a GAS Blob and returns a ready attachment. @param {string} type @param {GoogleAppsScript.Base.Blob} blob @return {Object} */
   uploadMedia(type, blob) {
     if (["image", "video", "audio", "file"].indexOf(type) === -1) {
       throw new Error("Unsupported media type: " + type);
@@ -322,6 +364,32 @@ class MaxBotClient_ {
     return MaxBot.attachment[type]({ token: token });
   }
 
+  /** Returns a fresh inline keyboard builder. @return {MaxBotKeyboardBuilder_} */
+  get keyboard() {
+    return new MaxBotKeyboardBuilder_();
+  }
+
+  /** Returns a fresh photo builder. @return {MaxBotMediaBuilder_} */
+  get photo() {
+    return new MaxBotMediaBuilder_(this, "image");
+  }
+
+  /** Returns a fresh video builder. @return {MaxBotMediaBuilder_} */
+  get video() {
+    return new MaxBotMediaBuilder_(this, "video");
+  }
+
+  /** Returns a fresh audio builder. @return {MaxBotMediaBuilder_} */
+  get audio() {
+    return new MaxBotMediaBuilder_(this, "audio");
+  }
+
+  /** Returns a fresh file builder. @return {MaxBotMediaBuilder_} */
+  get file() {
+    return new MaxBotMediaBuilder_(this, "file");
+  }
+
+  /** Returns messages matching the filters. @param {Object=} options @return {Object} */
   getMessages(options) {
     return maxBotRequest_(this, "get", "/messages", maxBotMapOptions_(options, {
       chatId: "chat_id",
@@ -332,46 +400,57 @@ class MaxBotClient_ {
     }));
   }
 
-  sendMessageToChat(chatId, text, options) {
-    var query = { chat_id: chatId };
+  /** Sends a message to exactly one chat or user. @param {Object} message @return {Object} */
+  sendMessage(message) {
+    if (!maxBotIsPlainObject_(message)) {
+      throw new Error("Message must be a plain object");
+    }
+    var hasChatId = message.chatId !== undefined && message.chatId !== null;
+    var hasUserId = message.userId !== undefined && message.userId !== null;
+    if (hasChatId === hasUserId) {
+      throw new Error("Message requires exactly one of chatId or userId");
+    }
+    var options = message.options || {};
+    var query = hasChatId ? { chat_id: message.chatId } : { user_id: message.userId };
     if (options && options.disableLinkPreview !== undefined) {
       query.disable_link_preview = options.disableLinkPreview;
     }
-    return maxBotRequest_(this, "post", "/messages", query, maxBotMessageBody_(text, options));
+    return maxBotRequest_(this, "post", "/messages", query,
+      maxBotMessageBody_(message.text, options));
   }
 
-  sendMessageToUser(userId, text, options) {
-    var query = { user_id: userId };
-    if (options && options.disableLinkPreview !== undefined) {
-      query.disable_link_preview = options.disableLinkPreview;
-    }
-    return maxBotRequest_(this, "post", "/messages", query, maxBotMessageBody_(text, options));
-  }
-
+  /** Edits a message. @param {string} messageId @param {Object} body @return {Object} */
   editMessage(messageId, body) {
     return maxBotRequest_(this, "put", "/messages", { message_id: messageId }, body);
   }
 
+  /** Deletes a message. @param {string} messageId @return {Object} */
   deleteMessage(messageId) {
     return maxBotRequest_(this, "delete", "/messages", { message_id: messageId });
   }
 
+  /** Returns a message by id. @param {string} messageId @return {Object} */
   getMessage(messageId) {
     return maxBotRequest_(this, "get", "/messages/" + maxBotPath_(messageId));
   }
 
+  /** Returns video metadata by token. @param {string} videoToken @return {Object} */
   getVideoInfo(videoToken) {
     return maxBotRequest_(this, "get", "/videos/" + maxBotPath_(videoToken));
   }
 
+  /** Answers a callback query. @param {string} callbackId @param {Object} answer @return {Object} */
   answerCallback(callbackId, answer) {
     return maxBotRequest_(this, "post", "/answers", { callback_id: callbackId }, answer);
   }
 }
 
+MaxBot.Bot = MaxBotClient_;
+
+/** Creates a MAX bot client. @param {string} token @return {MaxBotClient_} */
 MaxBot.create = function (token) {
   if (typeof token !== "string" || token.trim() === "") {
     throw new Error("MAX bot token must be a non-empty string");
   }
-  return new MaxBotClient_(token);
+  return new MaxBot.Bot(token);
 };

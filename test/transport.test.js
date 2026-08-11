@@ -13,6 +13,7 @@ test("экспортирует v2 API через глобальный namespace 
   const MaxBot = loadMaxBot(() => response(200, "{}"));
 
   assert.deepEqual(Object.keys(MaxBot).sort(), [
+    "Bot",
     "MaxError",
     "attachment",
     "button",

@@ -84,3 +84,63 @@ test("VM loader загружает v2 helpers до client runtime", () => {
   assert.equal(typeof MaxBot.attachment.image, "function");
   assert.equal(typeof MaxBot.create, "function");
 });
+
+test("bot.keyboard собирает строки fluent-цепочкой без дублирования build", () => {
+  const MaxBot = loadMaxBot(() => response());
+  const bot = MaxBot.create("token");
+  const builder = bot.keyboard
+    .callback("Кнопка 1", "btn1")
+    .callback("Кнопка 2", "btn2")
+    .row()
+    .link("MAX", "https://max.ru");
+
+  const expected = {
+    type: "inline_keyboard",
+    payload: {
+      buttons: [
+        [
+          { type: "callback", text: "Кнопка 1", payload: "btn1" },
+          { type: "callback", text: "Кнопка 2", payload: "btn2" },
+        ],
+        [{ type: "link", text: "MAX", url: "https://max.ru" }],
+      ],
+    },
+  };
+
+  assert.deepEqual(plain(builder.build()), expected);
+  assert.deepEqual(plain(builder.build()), expected);
+  assert.notEqual(bot.keyboard, bot.keyboard);
+});
+
+test("media builders возвращают готовый fragment для sendMessage", () => {
+  const MaxBot = loadMaxBot(() => response());
+  const bot = MaxBot.create("token");
+  const keyboard = bot.keyboard.callback("OK", "ok").build();
+
+  assert.deepEqual(plain(bot.photo
+    .url("https://example.com/photo.jpg")
+    .caption("Красивое фото!")
+    .format("markdown")
+    .keyboard(keyboard)
+    .build()), {
+    text: "Красивое фото!",
+    options: {
+      format: "markdown",
+      attachments: [
+        { type: "image", payload: { url: "https://example.com/photo.jpg" } },
+        plain(keyboard),
+      ],
+    },
+  });
+
+  assert.deepEqual(plain(bot.video.token("video-token").caption("Видео").build()), {
+    text: "Видео",
+    options: { attachments: [{ type: "video", payload: { token: "video-token" } }] },
+  });
+  assert.deepEqual(plain(bot.audio.token("audio-token").build()), {
+    options: { attachments: [{ type: "audio", payload: { token: "audio-token" } }] },
+  });
+  assert.deepEqual(plain(bot.file.token("file-token").build()), {
+    options: { attachments: [{ type: "file", payload: { token: "file-token" } }] },
+  });
+});

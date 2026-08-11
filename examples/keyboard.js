@@ -3,15 +3,16 @@ var bot = MaxBot.create(
 );
 
 bot.command("start", function (ctx) {
-  var keyboard = MaxBot.inlineKeyboard([[
-    MaxBot.button.callback("Показать приветствие", "hello"),
-    MaxBot.button.link("MAX", "https://max.ru"),
-  ]]);
-
-  ctx.reply("Выберите действие", { attachments: [keyboard] });
+  ctx.reply("Выберите действие", {
+    keyboard: bot.keyboard
+      .callback("Кнопка 1", "btn1")
+      .callback("Кнопка 2", "btn2")
+      .row()
+      .link("MAX", "https://max.ru")
+      .build(),
+  });
 });
 
-bot.action("hello", function (ctx) {
-  ctx.answerCallback({ notification: "Готово" });
-  ctx.reply("Здравствуйте!");
+bot.action(/^btn(1|2)$/, function (ctx) {
+  ctx.answerCallback({ notification: "Нажата кнопка " + ctx.match[1] });
 });

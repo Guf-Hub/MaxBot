@@ -37,8 +37,6 @@ const endpointCases = [
   ["getUpdates", [{ limit: 0, timeout: 0, marker: 0, types: ["message_created", "message_callback"] }], "get", "/updates", "limit=0&timeout=0&marker=0&types=message_created%2Cmessage_callback"],
   ["getUploadUrl", ["image"], "post", "/uploads", "type=image"],
   ["getMessages", [{ messageIds: ["m1", "m2"], from: 0, to: 0, count: 0 }], "get", "/messages", "message_ids=m1%2Cm2&from=0&to=0&count=0"],
-  ["sendMessageToChat", [0, "hello", { disableLinkPreview: false, attachments: [], notify: false, format: "markdown", ignored: undefined }], "post", "/messages", "chat_id=0&disable_link_preview=false", { text: "hello", attachments: [], notify: false, format: "markdown" }],
-  ["sendMessageToUser", [0, "hello", { disableLinkPreview: false, link: null }], "post", "/messages", "user_id=0&disable_link_preview=false", { text: "hello", link: null }],
   ["editMessage", ["m/1", { text: "edited", notify: false }], "put", "/messages", "message_id=m%2F1", { text: "edited", notify: false }],
   ["deleteMessage", ["m/1"], "delete", "/messages", "message_id=m%2F1"],
   ["getMessage", ["m/1"], "get", "/messages/m%2F1"],
@@ -92,7 +90,47 @@ test("getMyCommands возвращает команды бота или новы
   assert.notEqual(first, second);
 });
 
-test("create валидирует token и возвращает независимые клиенты с точным surface", () => {
+test("sendMessage принимает один объект, один адресат и нормализует keyboard", () => {
+  const calls = [];
+  const MaxBot = loadMaxBot((url, options) => {
+    calls.push({ url, options });
+    return response(200, '{"ok":true}');
+  });
+  const bot = MaxBot.create("token");
+  const keyboard = MaxBot.inlineKeyboard([[MaxBot.button.callback("OK", "ok")]]);
+
+  bot.sendMessage({
+    chatId: 0,
+    text: "hello",
+    options: { keyboard, disableLinkPreview: false, notify: false, ignored: undefined },
+  });
+  bot.sendMessage({ userId: 7, text: "private", options: { link: null } });
+
+  assert.deepEqual(plain(calls), [
+    {
+      url: "https://platform-api2.max.ru/messages?chat_id=0&disable_link_preview=false",
+      options: {
+        method: "post",
+        headers: { Authorization: "token", "Content-Type": "application/json" },
+        muteHttpExceptions: true,
+        payload: JSON.stringify({ text: "hello", attachments: [keyboard], notify: false }),
+      },
+    },
+    {
+      url: "https://platform-api2.max.ru/messages?user_id=7",
+      options: {
+        method: "post",
+        headers: { Authorization: "token", "Content-Type": "application/json" },
+        muteHttpExceptions: true,
+        payload: JSON.stringify({ text: "private", link: null }),
+      },
+    },
+  ]);
+  assert.throws(() => bot.sendMessage({ text: "missing" }), /exactly one/i);
+  assert.throws(() => bot.sendMessage({ chatId: 1, userId: 2, text: "both" }), /exactly one/i);
+});
+
+test("create и наследуемый MaxBot.Bot возвращают независимые клиенты с точным surface", () => {
   const MaxBot = loadMaxBot(() => response(200, "{}"));
 
   assert.throws(() => MaxBot.create(), /token/i);
@@ -100,9 +138,16 @@ test("create валидирует token и возвращает независи
 
   const first = MaxBot.create("first");
   const second = MaxBot.create("second");
+  class CustomBot extends MaxBot.Bot {
+    customMethod() { return "custom"; }
+  }
+  const custom = new CustomBot("custom-token");
+
   assert.notEqual(first, second);
+  assert.equal(first instanceof MaxBot.Bot, true);
+  assert.equal(custom.customMethod(), "custom");
   assert.deepEqual(
     Object.getOwnPropertyNames(Object.getPrototypeOf(first)).sort(),
-    ["action", "addChatMembers", "answerCallback", "command", "constructor", "deleteChatAdmin", "deleteMessage", "deleteMyCommands", "editMessage", "getChat", "getChatAdmins", "getChatMembers", "getMe", "getMessage", "getMessages", "getMyChatMember", "getMyCommands", "getPinnedMessage", "getSubscriptions", "getUpdates", "getUploadUrl", "getVideoInfo", "handleUpdate", "handleWebhook", "hears", "leaveChat", "on", "pinMessage", "removeChatMember", "sendChatAction", "sendMessageToChat", "sendMessageToUser", "setChatAdmins", "setMyCommands", "subscribe", "unpinMessage", "unsubscribe", "updateChat", "uploadMedia"].sort()
+    ["action", "addChatMembers", "answerCallback", "audio", "command", "constructor", "deleteChatAdmin", "deleteMessage", "deleteMyCommands", "editMessage", "file", "getChat", "getChatAdmins", "getChatMembers", "getMe", "getMessage", "getMessages", "getMyChatMember", "getMyCommands", "getPinnedMessage", "getSubscriptions", "getUpdates", "getUploadUrl", "getVideoInfo", "handleUpdate", "handleWebhook", "hears", "keyboard", "leaveChat", "on", "photo", "pinMessage", "removeChatMember", "sendChatAction", "sendMessage", "setChatAdmins", "setMyCommands", "subscribe", "unpinMessage", "unsubscribe", "updateChat", "uploadMedia", "video"].sort()
   );
 });

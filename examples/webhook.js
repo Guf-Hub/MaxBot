@@ -1,19 +1,40 @@
-var bot = MaxBot.create(
-  PropertiesService.getScriptProperties().getProperty("MAX_BOT_TOKEN")
-);
+var properties = PropertiesService.getScriptProperties();
+var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"));
 
-bot.on("message_created", function (ctx) {
-  ctx.reply("Сообщение получено");
+bot.command("start", function (ctx) {
+  ctx.reply("Здравствуйте!", {
+    keyboard: bot.keyboard
+      .callback("Помощь", "help")
+      .link("Открыть MAX", "https://max.ru")
+      .build(),
+  });
+});
+
+bot.hears(/привет/i, function (ctx) {
+  ctx.reply("Привет!");
+});
+
+bot.action("help", function (ctx) {
+  ctx.answerCallback({ notification: "Команды: /start" });
 });
 
 function doPost(e) { return bot.handleWebhook(e); }
 
-function subscribeWebhook() {
-  var properties = PropertiesService.getScriptProperties();
-  var secret = properties.getProperty("MAX_WEBHOOK_SECRET");
-  var webAppUrl = "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec";
+function setupBot() {
+  bot.setMyCommands([{ name: "start", description: "Запустить бота" }]);
 
-  return bot.subscribe(webAppUrl + "/" + secret, {
+  var url = "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec/" +
+    properties.getProperty("MAX_WEBHOOK_SECRET");
+
+  return bot.subscribe(url, {
     updateTypes: ["message_created", "message_callback"],
   });
+}
+
+function removeCommands() { return bot.deleteMyCommands(); }
+function removeWebhook() { return bot.unsubscribe(getWebhookUrl_()); }
+
+function getWebhookUrl_() {
+  return "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec/" +
+    properties.getProperty("MAX_WEBHOOK_SECRET");
 }

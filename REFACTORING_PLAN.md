@@ -20,11 +20,12 @@ Runtime — только GAS V8 и встроенные `UrlFetchApp`, `Properti
 const bot = MaxBot.create(token);
 ```
 
-`create(token)` проверяет, что token — непустая строка, и возвращает новый независимый экземпляр. Токен хранится только внутри экземпляра. Публичных `Bot`, `init`, конструкторов builders и mutable singleton-состояния нет.
+`create(token)` проверяет, что token — непустая строка, и возвращает новый независимый экземпляр. Токен хранится только внутри экземпляра. `MaxBot.Bot` экспортируется для пользовательского наследования; каждый builder создаётся заново через getter клиента и не является singleton.
 
 Публичные члены namespace:
 
 - `MaxBot.create(token)`;
+- `MaxBot.Bot`;
 - `MaxBot.inlineKeyboard(rows)`;
 - `MaxBot.button` с семью фабриками кнопок;
 - `MaxBot.attachment` с фабриками вложений;
@@ -63,22 +64,20 @@ Namespace объявляется как `var MaxBot = ...`, чтобы он де
 | `getUploadUrl(type)` | `POST /uploads?type=...` |
 | `uploadMedia(type, blob)` | `POST /uploads`, затем multipart upload |
 | `getMessages(options)` | `GET /messages` |
-| `sendMessageToChat(chatId, text, options)` | `POST /messages?chat_id=...`, body `{ text, ...options }` |
-| `sendMessageToUser(userId, text, options)` | `POST /messages?user_id=...`, body `{ text, ...options }` |
+| `sendMessage({ chatId, userId, text, options })` | `POST /messages` с ровно одним из query `chat_id`/`user_id` |
 | `editMessage(messageId, body)` | `PUT /messages?message_id=...` |
 | `deleteMessage(messageId)` | `DELETE /messages?message_id=...` |
 | `getMessage(messageId)` | `GET /messages/{messageId}` |
 | `getVideoInfo(videoToken)` | `GET /videos/{videoToken}` |
 | `answerCallback(callbackId, answer)` | `POST /answers?callback_id=...` |
 
-`subscribe(url, options)` принимает только `{ updateTypes, secret }` и переводит имена в официальные поля `update_types` и `secret`; устаревший `version` не отправляется. В чистом GAS параметр `secret` не используется, поскольку входящий заголовок нельзя прочитать; он остаётся low-level возможностью для endpoint за внешним proxy. Методы отправки сообщений кладут `disableLinkPreview` в query как `disable_link_preview`, а остальные options — в JSON body. Остальные options-объекты аналогично переводятся в snake_case только на границе API.
+`subscribe(url, options)` принимает только `{ updateTypes, secret }` и переводит имена в официальные поля `update_types` и `secret`; устаревший `version` не отправляется. В чистом GAS параметр `secret` не используется, поскольку входящий заголовок нельзя прочитать; он остаётся low-level возможностью для endpoint за внешним proxy. `sendMessage` требует ровно один адресат: `chatId` или `userId`. Метод кладёт `disableLinkPreview` в query как `disable_link_preview`, преобразует `options.keyboard` в элемент `attachments`, а остальные options — в JSON body.
 
 Удаляются без deprecated aliases:
 
 - `updateMe`, `getChats`, `getChatByLink`, `deleteChat` как obsolete/invalid endpoints; `GET /chats` официально удалён с июня 2026;
 - `getWebhooks`, `setWebhook`, `removeWebhook` в пользу терминов API `getSubscriptions`, `subscribe`, `unsubscribe`;
-- `init`, прежний `createBot`, `withCustomHandlers`, наследование и переопределяемые `onMessage`/`onCallback`;
-- все mutable builders и convenience body-builders.
+- `init`, прежний `createBot`, `withCustomHandlers` и переопределяемые `onMessage`/`onCallback`.
 
 ## 4. Transport и ошибки
 
@@ -134,6 +133,8 @@ MaxBot.attachment.share(payload)    // { type: "share", payload }
 
 Payload для media — официальный объект, обычно `{ token }`, а для image также допустим `{ url }`. Contact и share не получают выдуманных defaults: их официальный payload передаётся явно.
 
+Для удобного создания вложений клиент предоставляет fluent builders. `bot.keyboard...build()` возвращает готовый `inline_keyboard`; `bot.photo`, `bot.video`, `bot.audio` и `bot.file` возвращают готовый `{ text, options }` fragment. Builders поддерживают `.url()`, `.blob()` и `.token()`; внешний URL изображения передаётся напрямую, а URL остальных типов сначала скачивается как Blob и загружается в MAX.
+
 ## 6. Загрузка media
 
 `uploadMedia(type, blob)` принимает только `image`, `video`, `audio`, `file` и GAS `Blob`:
@@ -177,7 +178,7 @@ Context мал и вычисляется из variant-полей официал�
 - `chatId`: сначала `update.chat_id`, затем chat id из message/callback message;
 - `messageId`: `message.body.mid`, включая `update.message` для callback variant;
 - `match`, по умолчанию `null`, отдельно устанавливается перед каждым matching handler;
-- `reply(text, extra)` вызывает `sendMessageToChat(chatId, text, extra)` и ошибается, если chatId отсутствует;
+- `reply(text, extra)` вызывает `sendMessage({ chatId, text, options: extra })` и ошибается, если chatId отсутствует;
 - `answerCallback(answer)` вызывает client `answerCallback(callback.callback_id, answer)` и ошибается вне callback update.
 
 Неизвестный `update_type` не является ошибкой: generic `on("*")` может его обработать. Registry не содержит закрытого enum/switch и тем самым принимает новые variant-типы MAX без релиза библиотеки.
@@ -200,7 +201,7 @@ Context мал и вычисляется из variant-полей официал�
 
 ## 9. Целевая структура
 
-`bot/` состоит ровно из `errors.js`, `utils.js`, `helpers.js`, `bot.js` и `appsscript.json`. `bot.js` намеренно остаётся единым файлом клиента, registry и Context: разбиение на дополнительные runtime-модули не даёт отдельной ценности. Тесты находятся в `test/{client,helpers,registry,transport,upload,webhook}.test.js`, GAS mocks/VM loader — в `test/helpers/gas.js`; актуальные примеры — в `examples/{webhook,keyboard,media}.js`. Приватный `package.json` содержит только script `test: "node --test"`, без dependencies.
+`bot/` состоит ровно из `errors.js`, `utils.js`, `helpers.js`, `bot.js` и `appsscript.json`. `bot.js` намеренно остаётся единым файлом клиента, registry и Context: разбиение на дополнительные runtime-модули не даёт отдельной ценности. Тесты находятся в `test/{client,helpers,registry,transport,upload,webhook}.test.js`, GAS mocks/VM loader — в `test/helpers/gas.js`; актуальные примеры — в `examples/{webhook,keyboard,media,inheritance}.js`. Приватный `package.json` содержит только script `test: "node --test"`, без dependencies.
 
 Manifest оставляет `runtimeVersion: "V8"`, timezone/exception logging и единственный OAuth scope `https://www.googleapis.com/auth/script.external_request`. Drive, Sheets, UI, ScriptApp и email scopes удаляются.
 
@@ -220,7 +221,7 @@ Manifest оставляет `runtimeVersion: "V8"`, timezone/exception logging �
 
 ### Этап 2. Helpers и upload — выполнен локально
 
-- Заменить builders чистыми фабриками; добавить clipboard и все восемь типов вложений.
+- Сохранить чистые фабрики и добавить fluent builders; добавить clipboard и все восемь типов вложений.
 - Реализовать двухшаговый multipart `uploadMedia` без retry.
 - Gate: exact deep equality JSON для каждого helper; Blob находится в multipart field `data`; ошибки каждого шага видимы вызывающему коду.
 
@@ -232,8 +233,8 @@ Manifest оставляет `runtimeVersion: "V8"`, timezone/exception logging �
 
 ### Этап 4. Очистка и документация — выполнен локально
 
-- Удалить obsolete API, builders, inheritance/mixin examples и ошибочные typedefs `type/payload` для Update.
-- Сделать README единственным руководством, удалить дублирующие устаревшие `src/metods.md` и `src/structure.md`, оставить три проверенных examples; удалить примеры скрытых retry и secrets в исходниках.
+- Удалить obsolete API и ошибочные typedefs `type/payload` для Update; документировать builders и наследование через `MaxBot.Bot`.
+- Сделать README единственным руководством, удалить дублирующие устаревшие `src/metods.md` и `src/structure.md`, оставить проверенные examples; удалить примеры скрытых retry и secrets в исходниках.
 - Gate: поиск не находит `botapi.max.ru`, `access_token=`, старые factories/builders или `update.type`; все документированные примеры проходят syntax check/test loader.
 
 ### Этап 5. Реальная GAS проверка и выпуск — ожидает выполнения
@@ -249,11 +250,11 @@ v1 не получает compatibility shim. Рекомендуемый пере
 | v1 | v2 |
 |---|---|
 | `MaxBot.init(token)` | `MaxBot.create(token)` |
-| `createBot` / subclass / property handlers | registry `on/command/hears/action` |
+| `createBot` / property handlers | `MaxBot.create`, `MaxBot.Bot` и registry `on/command/hears/action` |
 | `setMyCommands(xs)` / `deleteMyCommands()` | имена сохранены, transport исправлен на `PATCH /me/commands` |
 | `getWebhooks/setWebhook/removeWebhook` | `getSubscriptions/subscribe/unsubscribe` |
-| `keyboard.callback(...).row().build()` | `inlineKeyboard([[button.callback(...)]])` |
-| media builders | `attachment.*` + explicit message body |
+| `keyboard.callback(...).row().build()` | `bot.keyboard.callback(...).row().build()` |
+| media builders | `bot.photo/video/audio/file` с `.url/.blob/.token` |
 | `update.type/update.payload` | `update.update_type` и variant fields через Context |
 
 Major release notes должны перечислить каждый удалённый symbol, новый Authorization contract, ограничение 50 MB, новый webhook URL и обязательную ротацию path secret. Публикуется новый номер версии GAS-библиотеки; существующая v1 версия не перезаписывается.

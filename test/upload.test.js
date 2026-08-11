@@ -89,3 +89,54 @@ test("uploadMedia пробрасывает ошибку разбора отве�
   assert.throws(() => MaxBot.create("token").uploadMedia("file", {}), SyntaxError);
   assert.equal(calls, 2);
 });
+
+test("video builder принимает внешний URL, скачивает Blob и загружает его в MAX", () => {
+  const calls = [];
+  const blob = { name: "remote-video" };
+  const MaxBot = loadMaxBot((url, options) => {
+    calls.push({ url, options });
+    if (calls.length === 1) {
+      return {
+        getResponseCode: () => 200,
+        getContentText: () => "remote bytes",
+        getBlob: () => blob,
+      };
+    }
+    if (calls.length === 2) {
+      return response(200, '{"url":"https://upload.test/video","token":"video-token"}');
+    }
+    return response(200, '{"retval":1}');
+  });
+
+  const result = MaxBot.create("token").video
+    .url("https://example.com/video.mp4")
+    .caption("Видео")
+    .build();
+
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    text: "Видео",
+    options: { attachments: [{ type: "video", payload: { token: "video-token" } }] },
+  });
+  assert.equal(calls.length, 3);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), {
+    url: "https://example.com/video.mp4",
+    options: { muteHttpExceptions: true },
+  });
+  assert.equal(calls[2].options.payload.data, blob);
+});
+
+test("media builder принимает GAS Blob напрямую", () => {
+  const blob = { name: "local-image" };
+  let calls = 0;
+  const MaxBot = loadMaxBot(() => {
+    calls += 1;
+    if (calls === 1) return response(200, '{"url":"https://upload.test/image"}');
+    return response(200, '{"token":"image-token"}');
+  });
+
+  const result = MaxBot.create("token").photo.blob(blob).build();
+
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), {
+    options: { attachments: [{ type: "image", payload: { token: "image-token" } }] },
+  });
+});

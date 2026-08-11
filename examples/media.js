@@ -2,16 +2,23 @@ var bot = MaxBot.create(
   PropertiesService.getScriptProperties().getProperty("MAX_BOT_TOKEN")
 );
 
-function sendImage(chatId, imageBlob) {
-  var image = bot.uploadMedia("image", imageBlob);
-  return bot.sendMessageToChat(chatId, "Изображение", {
-    attachments: [image],
+function sendImageFromUrl(chatId) {
+  return bot.sendMessage({
+    chatId: chatId,
+    ...bot.photo.url("https://example.com/photo.jpg").caption("Фото").build(),
   });
 }
 
-function sendFile(chatId, fileBlob) {
-  var file = bot.uploadMedia("file", fileBlob);
-  return bot.sendMessageToChat(chatId, "Файл", {
-    attachments: [file],
+function sendVideoFromUrl(chatId) {
+  return bot.sendMessage({
+    chatId: chatId,
+    ...bot.video.url("https://example.com/video.mp4").caption("Видео").build(),
+  });
+}
+
+function sendFileBlob(chatId, fileBlob) {
+  return bot.sendMessage({
+    chatId: chatId,
+    ...bot.file.blob(fileBlob).caption("Файл").build(),
   });
 }
