@@ -5,21 +5,25 @@ var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), {
   parseMode: "markdown",
 });
 
-bot.command("start", function (ctx) {
-  ctx.reply("Здравствуйте!", {
+function welcome(ctx) {
+  return ctx.reply("Здравствуйте!", {
     keyboard: bot.keyboard
       .callback("Помощь", "help")
       .link("Открыть MAX", "https://max.ru")
       .build(),
   });
-});
+}
+
+bot
+  .on("bot_started", welcome)
+  .command("start", welcome);
 
 bot.hears(/привет/i, function (ctx) {
-  ctx.reply("Привет!");
+  return ctx.reply("Привет!");
 });
 
 bot.action("help", function (ctx) {
-  ctx.answerCallback({ notification: "Команды: /start" });
+  return ctx.answerCallback({ notification: "Команды: /start" });
 });
 
 function doPost(e) { return bot.handleWebhook(e); }
@@ -31,7 +35,7 @@ function setupBot() {
     encodeURIComponent(properties.getProperty("MAX_WEBHOOK_SECRET"));
 
   return bot.subscribe(url, {
-    updateTypes: ["message_created", "message_callback"],
+    updateTypes: ["bot_started", "message_created", "message_callback"],
   });
 }
 

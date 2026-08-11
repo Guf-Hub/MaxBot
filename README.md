@@ -1,76 +1,215 @@
-# MaxBot
+<p>
 
-Библиотека для работы с [MAX Bot API](https://dev.max.ru/docs-api) из Google Apps Script на нативном JavaScript.
+# MaxBot <a href="https://dev.max.ru/docs-api"><img src="src/logo.jpg" width="35" height="35"></a>
 
-## Подключение
+</p>
 
-Добавьте опубликованную версию библиотеки в проект Google Apps Script и задайте идентификатор `MaxBot`. В Script Properties проекта бота добавьте:
+<!-- <div align="center"> -->
 
-- `MAX_BOT_TOKEN` — токен бота;
-- `MAX_WEBHOOK_SECRET` — случайная строка для защиты URL webhook.
+[![Donate](https://img.shields.io/badge/Donate-Yoomoney-green.svg)](https://yoomoney.ru/to/410019620244262)
+[![Apps Script](https://img.shields.io/badge/Google%20Apps%20Script-Library-blue.svg)](https://script.google.com/)
+![javascript](https://img.shields.io/badge/lang-javascript-red)
+![GitHub code size in bytes](https://img.shields.io/github/languages/code-size/Guf-Hub/MaxBot)
+![GitHub last commit](https://img.shields.io/github/last-commit/Guf-Hub/MaxBot)
 
-## Готовый бот
+<!-- </div> -->
 
-Скопируйте пример, замените `<DEPLOYMENT_ID>`, опубликуйте проект бота как Web App и один раз запустите `setupBot()` из редактора Apps Script.
+Google Apps Script библиотека для [MAX Bot API](https://dev.max.ru/docs-api): сообщения, команды, webhook-обработчики, inline-клавиатуры и загрузка медиа — на обычном JavaScript.
+
+## 📦 ID библиотеки
+
+```
+1dUzlK1qVuXOB8OOKgWazEBtCSbFRqIUv9F0-yQXM4K9xk6UlH-Ks2aOU
+```
+
+## 📋 Содержание
+
+- [Подключение](#-подключение)
+- [Готовый webhook-бот](#-готовый-webhook-бот)
+- [Создание клиента](#-создание-клиента)
+- [Сообщения](#-сообщения)
+- [Обработчики и ctx](#-обработчики-и-ctx)
+- [Клавиатуры](#-клавиатуры)
+- [Фото, видео, аудио и файлы](#-фото-видео-аудио-и-файлы)
+- [Команды и подписки](#-команды-и-подписки)
+- [Ошибки](#-ошибки)
+- [Свой класс бота](#-свой-класс-бота)
+- [Документация](#-документация)
+
+## 🚀 Подключение
+
+### 1. Добавьте библиотеку
+
+1. Откройте [Google Apps Script](https://script.google.com/) и создайте проект.
+2. Нажмите `+` рядом с пунктом **Библиотеки**.
+3. Вставьте ID MaxBot из раздела выше.
+4. Выберите опубликованную версию и идентификатор `MaxBot`.
+5. Нажмите **Добавить**.
+
+Все примеры ниже используют именно этот идентификатор:
+
+```javascript
+var token = PropertiesService.getScriptProperties().getProperty("MAX_BOT_TOKEN");
+var bot = MaxBot.create(token);
+```
+
+### 2. Сохраните секреты в Script Properties
+
+Откройте **Настройки проекта → Свойства скрипта** и добавьте:
+
+| Свойство | Что записать |
+|---|---|
+| `MAX_BOT_TOKEN` | токен бота из кабинета MAX |
+| `MAX_WEBHOOK_SECRET` | длинную случайную строку для защиты Web App URL |
+
+В коде значения читаются так:
 
 ```javascript
 var properties = PropertiesService.getScriptProperties();
+var token = properties.getProperty("MAX_BOT_TOKEN");
+var webhookSecret = properties.getProperty("MAX_WEBHOOK_SECRET");
+```
+
+Токен и секрет не нужно вставлять прямо в исходный код.
+
+## ⚡ Готовый webhook-бот
+
+Ниже — цельный пример: создание клиента, команды, обработчики сообщений и кнопок, `doPost(e)`, регистрация команд и подписка на webhook.
+
+```javascript
+var properties = PropertiesService.getScriptProperties();
+
 var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), {
   apiVersion: "v1",
   webhookSecret: properties.getProperty("MAX_WEBHOOK_SECRET"),
   parseMode: "markdown",
 });
 
-bot.command("start", function (ctx) {
-  ctx.reply("Здравствуйте!", {
+function welcome(ctx) {
+  return ctx.reply("**Привет!** Я уже работаю 👋", {
     keyboard: bot.keyboard
       .callback("Помощь", "help")
       .link("Открыть MAX", "https://max.ru")
       .build(),
   });
+}
+
+bot
+  .on("bot_started", welcome)
+  .command("start", welcome);
+
+bot.command("echo", function (ctx) {
+  var text = ctx.match && ctx.match[1];
+  ctx.reply(text || "Напишите текст после команды: /echo привет");
 });
 
 bot.hears(/привет/i, function (ctx) {
-  ctx.reply("Привет!");
+  ctx.reply("Привет! Нажмите /start, чтобы открыть меню.");
 });
 
 bot.action("help", function (ctx) {
-  ctx.answerCallback({ notification: "Команды: /start" });
+  ctx.answerCallback({ notification: "Команды: /start и /echo" });
 });
 
-function doPost(e) { return bot.handleWebhook(e); }
+bot.on("message_edited", function (ctx) {
+  console.log("Изменено сообщение: " + ctx.messageId);
+});
+
+function doPost(e) {
+  return bot.handleWebhook(e);
+}
+
+function getWebhookUrl_() {
+  var deploymentId = "<DEPLOYMENT_ID>";
+  var secret = properties.getProperty("MAX_WEBHOOK_SECRET");
+
+  return "https://script.google.com/macros/s/" + deploymentId +
+    "/exec?secret=" + encodeURIComponent(secret);
+}
 
 function setupBot() {
   bot.setMyCommands([
-    { name: "start", description: "Запустить бота" },
+    { name: "start", description: "Открыть меню" },
+    { name: "echo", description: "Повторить текст" },
   ]);
 
-  var url = "https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?secret=" +
-    encodeURIComponent(properties.getProperty("MAX_WEBHOOK_SECRET"));
-
-  return bot.subscribe(url, {
-    updateTypes: ["message_created", "message_callback"],
+  return bot.subscribe(getWebhookUrl_(), {
+    updateTypes: [
+      "bot_started",
+      "message_created",
+      "message_edited",
+      "message_callback",
+    ],
   });
+}
+
+function removeWebhook() {
+  return bot.unsubscribe(getWebhookUrl_());
 }
 ```
 
-По умолчанию используется API `v1` (`https://platform-api.max.ru`) с обычной проверкой HTTPS-сертификата. Новый адрес можно выбрать явно:
+### Опубликуйте Web App
+
+1. Выберите **Развернуть → Новое развертывание → Веб-приложение**.
+2. Укажите запуск **от своего имени** и доступ **для всех**, затем создайте развертывание.
+3. Замените `<DEPLOYMENT_ID>` в `getWebhookUrl_()`.
+4. Один раз запустите `setupBot()` из редактора Apps Script и подтвердите разрешения.
+5. Напишите боту `/start`.
+
+Секрет находится в query-параметре URL:
+
+```text
+https://script.google.com/macros/s/<DEPLOYMENT_ID>/exec?secret=<MAX_WEBHOOK_SECRET>
+```
+
+`handleWebhook(e)` сравнивает `e.parameter.secret` со значением `webhookSecret`, затем разбирает `e.postData.contents`, запускает обработчики и возвращает ответ `OK`. Если секрет отсутствует или не совпадает, update не обрабатывается.
+
+> Параметр `secret` метода `subscribe(url, options)` — отдельное поле подписки MAX. В примере для Apps Script защита `doPost(e)` выполняется именно через query-параметр URL и настройку `webhookSecret` клиента.
+
+## 🤖 Создание клиента
+
+Основная сигнатура:
 
 ```javascript
-var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"), {
-  apiVersion: "v2",
+var bot = MaxBot.create(token, {
+  apiVersion: "v1",
+  webhookSecret: "QUERY_SECRET",
+  parseMode: "markdown",
 });
 ```
 
-`apiVersion` принимает только `"v1"` или `"v2"`. `parseMode` задаёт формат всех сообщений по умолчанию (`"markdown"` или `"html"`), а `options.format` отдельного сообщения переопределяет его. В Google Apps Script `v2` может завершиться `SSL Error` из-за сертификата Минцифры.
+| Настройка | Значения | Назначение |
+|---|---|---|
+| `apiVersion` | `"v1"` или `"v2"` | выбирает версию API; по умолчанию используется `v1` |
+| `webhookSecret` | непустая строка | ожидаемое значение `e.parameter.secret` |
+| `parseMode` | `"markdown"` или `"html"` | формат сообщений по умолчанию |
 
-Webhook URL содержит query-параметр `secret`, потому что Google Apps Script не передаёт произвольные входящие HTTP-заголовки в `doPost(e)`. Библиотека получает ожидаемый секрет через `webhookSecret` при создании клиента и проверяет `e.parameter.secret` до обработки тела запроса. Это важно: Script Properties проекта бота недоступны внутри подключённой GAS-библиотеки.
+### Версии MAX API
 
-Обработчики `on`, `command`, `hears` и `action` выполняются синхронно в порядке регистрации. В `ctx` доступны `update`, `updateType`, `message`, `callback`, `user`, `chatId`, `messageId`, `match`, `reply()` и `answerCallback()`.
+- `apiVersion: "v1"` использует `https://platform-api.max.ru` с обычной проверкой HTTPS-сертификата и выбран по умолчанию для совместимости с GAS.
+- `apiVersion: "v2"` использует `https://platform-api2.max.ru`. Библиотека передаёт `validateHttpsCertificates: false`, но Google Apps Script всё равно может завершить запрос с `SSL Error` из-за сертификата Минцифры.
 
-## Сообщения
+Если `v2` недоступен из GAS, явно используйте `apiVersion: "v1"`.
 
-Один метод отправляет сообщение в чат или пользователю. Передайте ровно одно из полей `chatId` и `userId`:
+Настройки необязательны:
+
+```javascript
+var bot = MaxBot.create(properties.getProperty("MAX_BOT_TOKEN"));
+```
+
+Формат конкретного сообщения переопределяет `parseMode`:
+
+```javascript
+bot.sendMessage({
+  chatId: 123,
+  text: "<b>HTML для одного сообщения</b>",
+  options: { format: "html" },
+});
+```
+
+## 💬 Сообщения
+
+`sendMessage()` принимает **один объект**. Укажите ровно одного адресата: `chatId` или `userId`.
 
 ```javascript
 var result = bot.sendMessage({
@@ -78,11 +217,10 @@ var result = bot.sendMessage({
   text: "Выберите действие",
   options: {
     notify: false,
+    disableLinkPreview: true,
     keyboard: bot.keyboard
-      .callback("Кнопка 1", "btn1")
-      .callback("Кнопка 2", "btn2")
-      .row()
-      .link("MAX", "https://max.ru")
+      .callback("Готово", "done")
+      .link("Сайт", "https://max.ru")
       .build(),
   },
 });
@@ -90,88 +228,297 @@ var result = bot.sendMessage({
 console.log(JSON.stringify(result, null, 2));
 ```
 
-Все API-методы возвращают распарсенный ответ MAX. `console.log()` выводит его в журнал выполнения Apps Script; `return result` позволяет вернуть ответ вызывающей функции. ID отправленного сообщения доступен как `result.message.body.mid`:
+Личное сообщение пользователю отправляется тем же методом:
 
 ```javascript
-console.log("Message ID:", result.message.body.mid);
-return result;
+bot.sendMessage({
+  userId: 456,
+  text: "Это личное сообщение",
+});
 ```
 
-`bot.keyboard...build()` возвращает готовое вложение `inline_keyboard`. Его можно передать как `options.keyboard`; библиотека сама добавит клавиатуру к `attachments`.
+В одном вызове нельзя одновременно передать `chatId` и `userId`. Результат каждого API-метода — разобранный JSON-ответ MAX; пустой успешный HTTP-ответ возвращается как `null`.
 
-Доступные кнопки: `callback`, `link`, `requestContact`, `requestGeoLocation`, `openApp`, `message`, `clipboard`. Для ручной сборки также доступны `MaxBot.inlineKeyboard()`, `MaxBot.button.*` и `MaxBot.attachment.*`.
+Сообщения также можно получать, редактировать и удалять:
 
-## Фото, видео, аудио и файлы
+```javascript
+var messages = bot.getMessages({ chatId: 123, count: 20 });
+var message = bot.getMessage("MESSAGE_ID");
 
-Media builder возвращает готовый фрагмент `{ text, options }`, который можно сразу объединить с адресатом:
+bot.editMessage("MESSAGE_ID", { text: "Исправленный текст" });
+bot.deleteMessage("MESSAGE_ID");
+```
+
+## 🎯 Обработчики и `ctx`
+
+MaxBot предоставляет четыре вида обработчиков:
+
+```javascript
+bot.on("message_created", function (ctx) {
+  console.log(ctx.updateType);
+});
+
+bot.command("start", function (ctx) {
+  ctx.reply("Команда /start");
+});
+
+bot.hears(/^заказ (\d+)$/i, function (ctx) {
+  ctx.reply("Ищу заказ №" + ctx.match[1]);
+});
+
+bot.action(/^item:(\d+)$/, function (ctx) {
+  ctx.answerCallback({ notification: "Выбран товар " + ctx.match[1] });
+});
+```
+
+- `on(updateType, handler)` реагирует на указанный `update_type`; `"*"` подходит для любого типа.
+- `command(name, handler)` ищет команду в начале сообщения без учёта регистра. Текст после команды доступен в `ctx.match[1]`.
+- `hears(stringOrRegExp, handler)` проверяет текст события `message_created`. Строка должна совпасть целиком, регулярное выражение работает как обычно.
+- `action(stringOrRegExp, handler)` проверяет `callback.payload` события `message_callback`.
+
+Регистрации можно объединять в цепочку. Все совпавшие обработчики выполняются синхронно в порядке регистрации:
+
+```javascript
+bot
+  .on("message_created", logMessage)
+  .hears("ping", function (ctx) { ctx.reply("pong"); })
+  .command("start", showMenu);
+```
+
+В контексте обработчика доступны:
+
+| Поле или метод | Что содержит |
+|---|---|
+| `ctx.update` | исходный update MAX |
+| `ctx.updateType` | значение `update.update_type` |
+| `ctx.message` | сообщение или `null` |
+| `ctx.callback` | callback или `null` |
+| `ctx.user` | пользователь callback, отправитель сообщения или `update.user` |
+| `ctx.chatId` | ID текущего чата или `null` |
+| `ctx.messageId` | `message.body.mid` или `null` |
+| `ctx.match` | результат `RegExp` либо `null` |
+| `ctx.reply(text, options)` | отправляет сообщение в текущий чат |
+| `ctx.answerCallback(answer)` | отвечает на текущий callback |
+
+Для уже разобранного update можно вызвать диспетчер напрямую:
+
+```javascript
+var ctx = bot.handleUpdate(update);
+console.log(ctx.updateType);
+```
+
+## ⌨️ Клавиатуры
+
+Fluent-builder начинает с первой строки, а `.row()` переносит следующие кнопки на новую:
+
+```javascript
+var keyboard = bot.keyboard
+  .callback("Да", "confirm")
+  .callback("Нет", "cancel")
+  .row()
+  .requestContact("Отправить контакт")
+  .requestGeoLocation("Отправить геопозицию", true)
+  .row()
+  .openApp("Открыть приложение", "https://example.com/app")
+  .message("Написать оператору")
+  .row()
+  .clipboard("Скопировать код", "MAX-2026")
+  .link("Открыть MAX", "https://max.ru")
+  .build();
+
+bot.sendMessage({
+  chatId: 123,
+  text: "Что сделать?",
+  options: { keyboard: keyboard },
+});
+```
+
+Доступные методы builder: `callback`, `link`, `requestContact`, `requestGeoLocation`, `openApp`, `message`, `clipboard`, `row` и `build`.
+
+Для ручной сборки используйте `MaxBot.inlineKeyboard()` и `MaxBot.button.*`:
+
+```javascript
+var keyboard = MaxBot.inlineKeyboard([
+  [
+    MaxBot.button.callback("ОК", "ok"),
+    MaxBot.button.link("Документация", "https://dev.max.ru/docs-api"),
+  ],
+]);
+```
+
+Готовые вложения создаются через `MaxBot.attachment.image()`, `.video()`, `.audio()`, `.file()`, `.sticker()`, `.contact()`, `.location()` и `.share()`.
+
+## 🖼️ Фото, видео, аудио и файлы
+
+Media builder возвращает фрагмент `{ text, options }`, который удобно добавить в единственный объект `sendMessage()`.
+
+### Изображение по URL
 
 ```javascript
 bot.sendMessage({
   chatId: 123,
   ...bot.photo
     .url("https://example.com/photo.jpg")
-    .caption("Красивое фото!")
+    .caption("**Красивое фото!**")
     .format("markdown")
+    .keyboard(bot.keyboard.callback("Нравится", "like").build())
     .build(),
 });
 ```
 
-Для изображения внешний URL передаётся в MAX напрямую. Для видео, аудио и файла библиотека скачивает URL как GAS Blob и загружает его в MAX:
+Изображение с внешним URL передаётся в MAX напрямую. Для видео, аудио и файла библиотека сначала скачивает URL как GAS Blob, затем загружает его в MAX:
 
 ```javascript
 bot.sendMessage({
   chatId: 123,
-  ...bot.video.url("https://example.com/video.mp4").caption("Видео").build(),
+  ...bot.video
+    .url("https://example.com/video.mp4")
+    .caption("Видео")
+    .build(),
 });
 ```
 
-Можно передать уже имеющийся Blob или повторно использовать upload token:
+Можно передать готовый Blob из Google Drive:
 
 ```javascript
-bot.sendMessage({ chatId: 123, ...bot.file.blob(fileBlob).caption("Документ").build() });
-bot.sendMessage({ chatId: 123, ...bot.audio.token("UPLOAD_TOKEN").build() });
+var fileBlob = DriveApp.getFileById("GOOGLE_DRIVE_FILE_ID").getBlob();
+
+bot.sendMessage({
+  chatId: 123,
+  ...bot.file.blob(fileBlob).caption("Документ").build(),
+});
 ```
 
-Google Apps Script ограничивает размер HTTP-запроса, поэтому большой файл может не поместиться в multipart upload.
+Или повторно использовать полученный ранее upload token:
 
-## Команды бота
+```javascript
+bot.sendMessage({
+  chatId: 123,
+  ...bot.audio.token("UPLOAD_TOKEN").caption("Аудио").build(),
+});
+```
+
+Для ручной загрузки Blob доступен `bot.uploadMedia(type, blob)`, где `type` — `"image"`, `"video"`, `"audio"` или `"file"`.
+
+## 🛠️ Команды и подписки
+
+### Команды бота
 
 ```javascript
 function installCommands() {
   return bot.setMyCommands([
-    { name: "start", description: "Запустить бота" },
+    { name: "start", description: "Открыть меню" },
     { name: "help", description: "Показать помощь" },
   ]);
 }
 
-function removeCommands() { return bot.deleteMyCommands(); }
+function showCommands() {
+  console.log(JSON.stringify(bot.getMyCommands(), null, 2));
+}
+
+function removeCommands() {
+  return bot.deleteMyCommands();
+}
 ```
 
-## Собственный класс бота
+### Webhook-подписки
+
+```javascript
+var url = getWebhookUrl_();
+
+bot.subscribe(url, {
+  updateTypes: ["message_created", "message_callback"],
+});
+
+console.log(JSON.stringify(bot.getSubscriptions(), null, 2));
+
+bot.unsubscribe(url);
+```
+
+`subscribe()` принимает `updateTypes` и, если он нужен вашему сценарию, отдельный параметр `secret`. Для диагностического получения обновлений без webhook доступен:
+
+```javascript
+var updates = bot.getUpdates({
+  limit: 20,
+  timeout: 0,
+  marker: null,
+  types: ["message_created"],
+});
+```
+
+## ⚠️ Ошибки
+
+HTTP-ответ вне диапазона `2xx` превращается в `MaxBot.MaxError`:
+
+```javascript
+try {
+  bot.sendMessage({ chatId: 123, text: "Проверка" });
+} catch (error) {
+  if (error instanceof MaxBot.MaxError) {
+    console.error("HTTP status: " + error.status);
+    console.error("MAX code: " + error.code);
+    console.error("Описание: " + error.description);
+    console.error("Метод и путь: " + error.method + " " + error.path);
+    console.error("Ответ: " + error.responseText);
+  } else {
+    throw error;
+  }
+}
+```
+
+У `MaxError` есть поля `status`, `code`, `description`, `response`, `responseText`, `method` и `path`. Сетевые ошибки, ошибки JSON и исключения из обработчиков передаются вызывающему коду без автоматических повторов.
+
+## 🧩 Свой класс бота
+
+`MaxBot.Bot` можно наследовать и добавлять методы своего приложения:
 
 ```javascript
 class ShopBot extends MaxBot.Bot {
   sendOrder(chatId, orderId) {
-    return this.sendMessage({ chatId: chatId, text: "Заказ №" + orderId });
+    return this.sendMessage({
+      chatId: chatId,
+      text: "Заказ №" + orderId + " принят",
+    });
   }
 }
 
-var shopBot = new ShopBot(
-  PropertiesService.getScriptProperties().getProperty("MAX_BOT_TOKEN")
-);
+var properties = PropertiesService.getScriptProperties();
+
+var shopBot = new ShopBot(properties.getProperty("MAX_BOT_TOKEN"), {
+  apiVersion: "v1",
+  webhookSecret: properties.getProperty("MAX_WEBHOOK_SECRET"),
+  parseMode: "markdown",
+});
+
+shopBot.command("order", function (ctx) {
+  var orderId = ctx.match && ctx.match[1];
+  if (orderId) shopBot.sendOrder(ctx.chatId, orderId);
+});
 ```
 
-## Ошибки и лимиты
+Наследуемый класс получает тот же конструктор, API-методы, handlers и builders, что и клиент из `MaxBot.create()`.
 
-HTTP-ответ вне диапазона 2xx выбрасывает `MaxBot.MaxError` с полями `status`, `code`, `description`, `response`, `responseText`, `method` и `path`. Библиотека не скрывает сетевые ошибки и не выполняет автоматические повторы запросов.
+## 📚 Документация
 
-MAX ограничивает отправку до двух сообщений или callback answers в секунду на получателя. Очередь и rate limiting остаются ответственностью приложения.
+- [Структура библиотеки и основные сущности](src/structure.md)
+- [Полный справочник методов](src/metods.md)
+- [Официальная документация MAX Bot API](https://dev.max.ru/docs-api)
 
-## Примеры
+Готовые примеры в репозитории:
 
-- [Полный webhook-бот](examples/webhook.js)
-- [Клавиатура](examples/keyboard.js)
+- [Webhook-бот](examples/webhook.js)
+- [Клавиатура и callback](examples/keyboard.js)
 - [Медиа](examples/media.js)
 - [Наследование](examples/inheritance.js)
 
-Проект распространяется по [MIT](src/LICENSE) и не является официальной библиотекой MAX.
+## 🧪 Проверка проекта
+
+Тесты запускаются локально на Node.js без обращения к настоящему API:
+
+```bash
+npm test
+```
+
+## 📄 Лицензия
+
+Проект распространяется по [лицензии MIT](src/LICENSE) и не является официальной библиотекой MAX.
