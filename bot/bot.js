@@ -17,6 +17,7 @@ function maxBotRequest_(client, method, path, query, body) {
     method: method.toLowerCase(),
     headers: { Authorization: client.token_ },
     muteHttpExceptions: true,
+    validateHttpsCertificates: false,
   };
 
   if (body !== null && body !== undefined) {

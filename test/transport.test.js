@@ -40,6 +40,7 @@ test("отправляет GET на v2 URL с сырым токеном толь
       method: "get",
       headers: { Authorization: "raw token" },
       muteHttpExceptions: true,
+      validateHttpsCertificates: false,
     },
   }]);
 });
@@ -59,6 +60,7 @@ test("передаёт JSON payload только когда body существ�
     headers: { Authorization: "token", "Content-Type": "application/json" },
     payload: '{"commands":[]}',
     muteHttpExceptions: true,
+    validateHttpsCertificates: false,
   });
 });
 

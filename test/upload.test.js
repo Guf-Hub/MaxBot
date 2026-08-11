@@ -39,6 +39,7 @@ for (const type of ["image", "file", "video", "audio"]) {
       method: "post",
       headers: { Authorization: "token" },
       muteHttpExceptions: true,
+      validateHttpsCertificates: false,
     });
     assert.equal(calls[1].url, "https://upload.test/raw?key=1");
     assert.equal(calls[1].options.method, "post");

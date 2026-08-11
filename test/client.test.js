@@ -58,6 +58,7 @@ test("каждый endpoint формирует официальный HTTP-ко�
         method,
         headers: { Authorization: "token" },
         muteHttpExceptions: true,
+        validateHttpsCertificates: false,
       };
       if (body !== undefined) {
         expectedOptions.headers["Content-Type"] = "application/json";
@@ -113,6 +114,7 @@ test("sendMessage принимает один объект, один адрес�
         method: "post",
         headers: { Authorization: "token", "Content-Type": "application/json" },
         muteHttpExceptions: true,
+        validateHttpsCertificates: false,
         payload: JSON.stringify({ text: "hello", attachments: [keyboard], notify: false }),
       },
     },
@@ -122,6 +124,7 @@ test("sendMessage принимает один объект, один адрес�
         method: "post",
         headers: { Authorization: "token", "Content-Type": "application/json" },
         muteHttpExceptions: true,
+        validateHttpsCertificates: false,
         payload: JSON.stringify({ text: "private", link: null }),
       },
     },
